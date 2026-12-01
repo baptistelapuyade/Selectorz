@@ -18,6 +18,8 @@ export async function processNotifications(limit = 20): Promise<{ sent: number; 
   if (error || !Array.isArray(data)) return { sent: 0, failed: 0 };
   let sent = 0, failed = 0;
   for (const e of data as MailEvent[]) {
+    // Mix-Mails bekommen ihre eigenen Vorlagen (Automix-Plan, Schritt 5). Bis dahin erzeugt keine Oberfläche solche Ereignisse.
+    if ((e.kind as string).startsWith("mix_")) continue;
     let ok = false;
     if (e.to) {
       const m = chainMail(e, SITE());
