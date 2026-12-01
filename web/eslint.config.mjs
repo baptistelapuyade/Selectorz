@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Automix-Engine: erzeugt von scripts/engine.mjs
+    "engine-types/**",
+    "public/engine/**",
   ]),
 ]);
 

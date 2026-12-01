@@ -9,3 +9,4 @@ test-audio/*
 # Modelle werden per `npm run models` geladen, nicht versioniert
 public/models/*
 !public/models/.gitkeep
+dist-lib/

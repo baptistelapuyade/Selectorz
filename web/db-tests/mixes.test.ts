@@ -54,10 +54,14 @@ type Ev = { kind: string; to: string; mix: { id: string; link: string; note: str
 const claim = (m: string) => admin((q) => q("select public.claim_notifications(10000) as e")).then((r) => (r.rows[0].e as Ev[]).filter((e) => e.mix?.id === m));
 
 describe("Automix: Mix anlegen und laden", () => {
-  it("X1: nur für fertige, freigegebene Selections und nur für Beteiligte; zweiter Start gibt denselben Mix", async () => {
+  it("X1: nur für fertige Selections und nur für Beteiligte; zweiter Start gibt denselben Mix", async () => {
     const { a, b, c } = await setup(false);
-    await expectError(start(a, c), /not_ready/);
-    await approveSel(a, c); await approveSel(b, c);
+    // Noch nicht fertig: nur zwei Tracks
+    const t1 = track(1), t2 = track(2);
+    const { rows } = await as(a, (q) => q("select * from public.start_chain('Half', $1, $2, $3, '', $4)", [t1.url, t1.title, t1.artist, randomUUID()]));
+    await as(b, (q) => q("select public.join_chain($1, $2, $3, $4, '', $5)", [rows[0].invite_token, t2.url, t2.title, t2.artist, randomUUID()]));
+    await expectError(start(a, rows[0].chain_id), /not_ready/);
+    // Fertig, aber noch nicht öffentlich: mixen geht, öffentlich wird nichts
     const outsider = await newUser("Mara");
     await expectError(start(outsider, c), /not_allowed/);
     const m = await start(a, c);
@@ -65,6 +69,10 @@ describe("Automix: Mix anlegen und laden", () => {
     expect(await start(b, c)).toBe(m);
     const v = await view(a, c);
     expect(v).toMatchObject({ id: m, mode: "one", state: "draft", i_mix: true, recipe_version: 0 });
+    await press(a, m); await send(a, m); await rpc(b, "select public.approve_mix($1)", [m]);
+    expect(await pub(c)).toBeNull();
+    await approveSel(a, c); await approveSel(b, c);
+    expect(await pub(c)).toMatchObject({ id: m });
     expect((await view(b, c)).i_mix).toBe(false);
     expect(await view(outsider, c)).toBeNull();
     // Direkt in die Tabelle: Außenstehende sehen nichts, niemand schreibt
@@ -88,6 +96,38 @@ describe("Automix: Mix anlegen und laden", () => {
     await save(b, m, { blends: [] }, (await view(b, c)).recipe_version);
     await press(b, m);
     await expectError(rpc(a, "select public.swap_mixer($1)", [m]), /locked/);
+  });
+});
+
+describe("Automix: Erinnerung an Kofis Tracks (Board „Fehler und Grenzfälle“ 03)", () => {
+  it("X13: frühestens nach drei Tagen, genau einmal, nur solange Kofi nichts geschickt hat; Mail mit seinen Tracks", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c);
+    await expectError(rpc(a, "select public.remind_tracks($1)", [m]), /too_early/);
+    await rpc(a, "select public.ask_tracks($1)", [m]);
+    await expectError(rpc(a, "select public.remind_tracks($1)", [m]), /too_early/);
+    await admin((q) => q("update public.mixes set tracks_asked_at = now() - interval '4 days' where id = $1", [m]));
+    expect((await view(a, c)).tracks_remind_ok).toBe(true);
+    await expectError(rpc(b, "select public.remind_tracks($1)", [m]), /not_allowed/);
+    await rpc(a, "select public.remind_tracks($1)", [m]);
+    expect((await view(a, c)).tracks_remind_ok).toBe(false);
+    await expectError(rpc(a, "select public.remind_tracks($1)", [m]), /already_reminded/);
+    expect((await view(a, c)).tracks_reminded).toBe(true);
+    const ev = await claim(m);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]).toMatchObject({ kind: "mix_tracks_reminder", to: `${b}@example.com` });
+    expect((ev[0].mix as unknown as { tracks: { position: number }[] }).tracks.map((t) => t.position)).toEqual([2, 4, 6]);
+  });
+
+  it("X14: Erinnerung entfällt, wenn Kofi inzwischen „I've sent them“ getippt hat", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c);
+    await rpc(a, "select public.ask_tracks($1)", [m]);
+    await admin((q) => q("update public.mixes set tracks_asked_at = now() - interval '4 days' where id = $1", [m]));
+    await rpc(a, "select public.remind_tracks($1)", [m]);
+    await rpc(b, "select public.mark_tracks_sent($1, true)", [m]);
+    expect(await claim(m)).toHaveLength(0);
+    await expectError(rpc(a, "select public.remind_tracks($1)", [m]), /too_early|already_reminded/);
   });
 });
 
