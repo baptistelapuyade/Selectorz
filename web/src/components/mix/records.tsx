@@ -81,9 +81,10 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
 
   // Browser kann nicht mixen (Board 07): ohne Worker/WebAudio/WebAssembly
   const [canMix, setCanMix] = useState(true);
+  const [live, setLive] = useState(false);
   useEffect(() => {
     const ok = typeof Worker !== "undefined" && typeof WebAssembly !== "undefined" && typeof OfflineAudioContext !== "undefined";
-    if (!ok) queueMicrotask(() => setCanMix(false));
+    queueMicrotask(() => { setLive(true); if (!ok) setCanMix(false); });
   }, []);
   const memoryOut = Object.values(state.slots).some((s) => s.error === "memory");
 
@@ -270,6 +271,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
         onDragLeave={() => setOver(false)}
         onDrop={(ev) => { ev.preventDefault(); setOver(false); onFiles(ev.dataTransfer.files); }}
         data-testid="mix-records"
+        data-live={live ? "1" : "0"}
       >
         <div className="flex min-w-0 flex-[999_1_620px] flex-col">
           <p className="label-mono text-[11px] text-ink-3">STEP 01 · {title.toUpperCase()}</p>

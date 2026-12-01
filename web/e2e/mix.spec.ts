@@ -38,6 +38,7 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await page.getByRole("button", { name: /press it into a mix/i }).click();
   await expect(page).toHaveURL(new RegExp(`/mix/${chain}$`));
   await expect(page.getByRole("heading", { name: "Bring your records." })).toBeVisible();
+  await expect(page.getByTestId("mix-records")).toHaveAttribute("data-live", "1");
   await expect(page.getByTestId("ask-status")).toHaveText("YOURS 0 READY · KOFI'S 0 OF 3");
   await shot(page, "mix-01-start");
 
@@ -58,6 +59,7 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(kofi).toHaveURL(new RegExp(`/mix/${chain}/ask$`));
 
   await page.reload();
+  await expect(page.getByTestId("mix-records")).toHaveAttribute("data-live", "1");
   await expect(page.getByTestId("ask-status")).toHaveText(/^KOFI SENT THE TRACKS · /);
   await expect(page.getByTestId("slot-2")).toContainText("KOFI SENT IT · DROP IT HERE");
 
