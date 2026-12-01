@@ -44,3 +44,8 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
+
+# Automix-Engine: wird von scripts/engine.mjs erzeugt (Build, Typen, Modell)
+/public/engine/
+/public/models/
+/engine-types/

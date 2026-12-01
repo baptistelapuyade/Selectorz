@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { setApproval } from "@/app/(build)/chain/actions";
+import { startMix } from "@/app/(build)/mix/actions";
+import { AUTOMIX_ON } from "@/lib/mix/engine";
 import { track as log } from "@/components/analytics";
 import { NameIt } from "./name-it";
 import { Record } from "@/components/selection/record";
@@ -39,6 +41,14 @@ export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => vo
   const [copied, setCopied] = useState(false);
   const [kept, setKept] = useState(false);
   const [pending, start] = useTransition();
+  const [mixing, startMixing] = useTransition();
+  const [mixError, setMixError] = useState("");
+  // Automix: Mix anlegen und zu „Platten laden“ (am Handy „Mix it on your laptop“)
+  const press = () => startMixing(async () => {
+    log("mix_started", { tracks: c.entries.length });
+    const r = await startMix(c.id);
+    if (r && !r.ok) setMixError(r.error);
+  });
 
   const people = c.participants.map((p) => ({ role: p.role, name: p.name, handle: p.handle, color: p.color ?? null, instagram: p.instagram ?? null, photo: p.photo ?? null }));
   const sel: SelPerson[] = people.map((p) => ({ role: p.role, name: p.name, handle: p.handle, color: p.color, instagram: p.instagram }));
@@ -154,18 +164,23 @@ export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => vo
           <section className="mt-10 flex flex-col gap-4 rounded-[18px] bg-night-bg px-5 py-[22px] text-night-t1 shadow-[-8px_0_26px_rgba(140,147,255,0.4),8px_0_26px_rgba(240,83,42,0.35)] md:mt-1.5 md:rounded-[20px] md:p-[26px] md:shadow-[-10px_0_34px_rgba(140,147,255,0.45),10px_0_34px_rgba(240,83,42,0.4)]" aria-label="Automix">
             <span className="flex justify-between">
               <span className="label-mono text-night-t2">AUTOMIX</span>
-              <span className="label-mono text-night-t2">{c.entries.length} TRACKS · COMING SOON</span>
+              <span className="label-mono hidden text-night-t2 md:inline">{c.entries.length} TRACKS{AUTOMIX_ON ? "" : " · COMING SOON"}</span>
             </span>
             <span className="text-[34px] font-extrabold leading-[0.9] tracking-[-0.05em] md:text-[44px]">Press it into a mix.</span>
             <span className="hidden text-[15px] leading-[1.45] text-night-t2 md:block">Automix blends your {c.entries.length === 6 ? "six" : c.entries.length} tracks into one continuous mix, with real transitions. You can fine-tune every blend afterwards.</span>
             <span aria-hidden className="flex h-8 items-center gap-[3px] overflow-hidden md:h-10">
               {bars.map((b, i) => <span key={i} className="w-1.5 flex-none rounded-[3px] md:w-[7px] md:rounded-[4px]" style={{ height: b.h, background: b.color, opacity: b.o }} />)}
             </span>
-            <button type="button" disabled className="flex h-14 items-center justify-between rounded-full px-[22px] text-[16px] font-extrabold text-night-bg opacity-60 md:h-[60px] md:px-[26px] md:text-[17px]"
+            <button type="button" disabled={!AUTOMIX_ON || mixing} onClick={press} className={`cta flex h-14 items-center justify-between rounded-full px-[22px] text-[16px] font-extrabold text-night-bg md:h-[60px] md:px-[26px] md:text-[17px] ${AUTOMIX_ON ? "" : "opacity-60"}`}
               style={{ background: `linear-gradient(90deg, ${col.A}, ${col.B})` }}>
-              Press it into a mix <span aria-hidden>→</span>
+              Press it into a mix <span aria-hidden className="cta-arrow">→</span>
             </button>
-            <span className="text-[13px] leading-[1.4] text-night-t2">Coming soon. Automix arrives in a later update.</span>
+            {AUTOMIX_ON ? (
+              <span className="text-[13px] leading-[1.4] text-night-t2 md:hidden">Best on a laptop. We email you the link.</span>
+            ) : (
+              <span className="text-[13px] leading-[1.4] text-night-t2">Coming soon. Automix arrives in a later update.</span>
+            )}
+            {mixError && <span role="alert" className="text-[13px] leading-[1.4] text-[#FFB4A3]">{mixError}</span>}
           </section>
 
           <section className="mt-6 flex flex-col gap-4 [--avatar-ring:var(--color-bg)] md:mt-0 md:gap-3.5 md:rounded-[14px] md:border md:border-line md:bg-surface md:p-[18px] md:[--avatar-ring:#fff]" aria-labelledby="pub-title">

@@ -1,5 +1,6 @@
 // Nur auf dem Server verwenden (Generalschlüssel).
 import { chainMail, type MailEvent } from "@/lib/chain-mail";
+import { mixMail } from "@/lib/mix-mail";
 import { sendMail } from "@/lib/mail";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -18,11 +19,15 @@ export async function processNotifications(limit = 20): Promise<{ sent: number; 
   if (error || !Array.isArray(data)) return { sent: 0, failed: 0 };
   let sent = 0, failed = 0;
   for (const e of data as MailEvent[]) {
-    // Mix-Mails bekommen ihre eigenen Vorlagen (Automix-Plan, Schritt 5). Bis dahin erzeugt keine Oberfläche solche Ereignisse.
-    if ((e.kind as string).startsWith("mix_")) continue;
+    const kind = e.kind as string;
+    // Weitere Mix-Mails bekommen ihre Vorlagen mit Schritt 5. Bis dahin erzeugt keine Oberfläche solche Ereignisse.
+    if (kind.startsWith("mix_") && kind !== "mix_tracks_reminder") continue;
     let ok = false;
     if (e.to) {
-      const m = chainMail(e, SITE());
+      const mix = (e as unknown as { mix?: { tracks?: { title: string }[] } }).mix;
+      const m = kind === "mix_tracks_reminder"
+        ? mixMail("mix_tracks_reminder", { chain: e.chain, other: e.other?.name ?? "", me: "", tracks: mix?.tracks ?? [] }, SITE())
+        : chainMail(e, SITE());
       ok = await sendMail({ to: e.to, subject: m.subject, text: m.text, html: m.html, headers: m.headers, idempotencyKey: `chain-mail-${e.id}` });
     }
     await admin.rpc("finish_notification", { p_id: e.id, p_ok: ok });

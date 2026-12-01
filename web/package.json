@@ -4,10 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "engine": "node scripts/engine.mjs",
+    "prebuild": "node scripts/engine.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "pretypecheck": "node scripts/engine.mjs --types",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
     "test:db": "vitest run --config vitest.db.config.ts"

@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": false, "declaration": true, "emitDeclarationOnly": true, "outDir": "dist-lib/types", "rootDir": "src/engine" },
+  "include": ["src/engine", "src/virtual.d.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

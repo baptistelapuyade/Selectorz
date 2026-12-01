@@ -1,0 +1,31 @@
+import type { Role } from "@/lib/chains";
+
+// Was mix_view liefert (Migrationen 20261201120000_mixes, 20261201150000_mix_records)
+export type MixView = {
+  id: string;
+  chain_id: string;
+  mode: "one" | "together";
+  state: "draft" | "pressed" | "sent" | "change_requested" | "approved";
+  mixer: { role: Role; name: string };
+  i_mix: boolean;
+  recipe: Record<string, unknown>;
+  recipe_version: number;
+  length_s: number | null;
+  link: string | null;
+  tracks_asked: boolean;
+  tracks_sent: boolean;
+  tracks_asked_at: string | null;
+  tracks_sent_at: string | null;
+  tracks_reminded: boolean;
+  tracks_remind_ok: boolean;
+};
+
+export const mixPath = (chain: string) => `/mix/${chain}`;
+export const askPath = (chain: string) => `/mix/${chain}/ask`;
+
+/** Nachricht für „Ask Kofi for his tracks“ (Board „Platten laden“), editierbar. */
+export function askMessage(o: { other: string; title: string; tracks: { position: number; title: string; artist: string }[]; url: string }) {
+  const lines = o.tracks.map((t) => `${String(t.position).padStart(2, "0")} · ${t.artist} – ${t.title}`);
+  const n = o.tracks.length === 3 ? "three" : String(o.tracks.length);
+  return `Hey ${o.other}, I'm turning ${o.title} into a mix on Selectorz. Can you send me your ${n} tracks? WAV or AIFF if you have them, MP3 is fine too.\n\n${lines.join("\n")}\n\n${o.url}`;
+}

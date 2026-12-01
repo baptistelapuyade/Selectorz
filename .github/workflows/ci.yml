@@ -83,6 +83,8 @@ jobs:
           echo "OEMBED_FAKE=1" >> "$GITHUB_ENV"
           # Ketten-Mails im Test an Mailpit statt an Resend
           echo "MAIL_TRANSPORT=mailpit" >> "$GITHUB_ENV"
+          # Automix ist hinter einem Schalter, bis alle Schritte gebaut sind; im Test an
+          echo "NEXT_PUBLIC_AUTOMIX=1" >> "$GITHUB_ENV"
       - run: npm ci
         working-directory: web
       - name: Datenbank-Tests (Rechte, Zustände, Gleichzeitigkeit)

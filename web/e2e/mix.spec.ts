@@ -1,0 +1,117 @@
+import { expect, test, type Page } from "@playwright/test";
+import { wav } from "./fixtures/wav";
+import { asUser, completedChain, fresh, liveProfileUser, login, userId } from "./helpers";
+import { waitForMail } from "./mailpit";
+
+// Automix Schritt 3: Platten laden, Ask Kofi, Handy-Einstieg (Plan „Automix Alpha“, AM-01 bis AM-06).
+test.use({ video: "on" });
+
+const ctx = (info: { project: { use: Record<string, unknown> } }) => {
+  const u = info.project.use;
+  return { baseURL: u.baseURL as string, viewport: u.viewport as { width: number; height: number }, isMobile: u.isMobile as boolean, hasTouch: u.hasTouch as boolean, userAgent: u.userAgent as string, deviceScaleFactor: u.deviceScaleFactor as number };
+};
+const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/abnahme/${test.info().project.name}-${name}.png`, fullPage: true });
+const file = (name: string, bpm: number, seed: number) => ({ name, mimeType: "audio/wav", buffer: wav(bpm, 24, seed) });
+
+async function setup(page: Page, browser: import("@playwright/test").Browser, info: Parameters<typeof ctx>[0]) {
+  const luma = await liveProfileUser(page, "Luma Reyes");
+  const kofiCtx = await browser.newContext(ctx(info));
+  const kofi = await kofiCtx.newPage();
+  const kofiMail = fresh("kofi");
+  await login(kofi, kofiMail);
+  const kofiId = await userId(kofiMail);
+  await asUser(kofiId, (q) => q("update public.accounts set display_name = 'Kofi Mensah' where id = $1", [kofiId]));
+  const chain = await completedChain(luma.uid, kofiId);
+  return { luma, kofi, kofiMail, chain };
+}
+
+test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“, Dateien zuordnen und lesen, ohne Upload", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "Mixen nur am Laptop; das Handy hat A2");
+  test.setTimeout(420_000);
+  const { kofi, chain } = await setup(page, browser, info);
+
+  // Kein Audio verlässt den Browser: keine größere Anfrage an irgendeinen Server (AM-03)
+  const big: string[] = [];
+  page.on("request", (r) => { const n = r.postDataBuffer()?.length ?? 0; if (n > 100_000) big.push(`${r.method()} ${r.url()} ${n}`); });
+
+  await page.goto(`/chain/${chain}`);
+  await page.getByRole("button", { name: /press it into a mix/i }).click();
+  await expect(page).toHaveURL(new RegExp(`/mix/${chain}$`));
+  await expect(page.getByRole("heading", { name: "Bring your records." })).toBeVisible();
+  await expect(page.getByTestId("ask-status")).toHaveText("YOURS 0 READY · KOFI'S 0 OF 3");
+  await shot(page, "mix-01-start");
+
+  await page.getByRole("button", { name: "Ask Kofi for the tracks" }).click();
+  const msg = page.getByLabel(/your message to kofi/i);
+  await expect(msg).toHaveValue(/02 · Halden – Glass Floor\n04 · Halden – Harbour Lights\n06 · Halden – Basement Weather/);
+  await expect(msg).toHaveValue(new RegExp(`/mix/${chain}/ask$`));
+  await expect(page.getByTestId("ask-status")).toHaveText("ASKED KOFI · WAITING FOR 3");
+
+  // Kofi öffnet den Link aus der Nachricht
+  await kofi.goto(`/mix/${chain}/ask`);
+  await expect(kofi.getByRole("heading", { name: "Luma wants to mix your selection." })).toBeVisible();
+  await expect(kofi.getByRole("listitem").filter({ hasText: "Basement Weather" })).toBeVisible();
+  await kofi.getByRole("button", { name: "I’ve sent them" }).click();
+  await expect(kofi.getByText("Done. Luma knows.")).toBeVisible();
+  // Kofi auf der Mix-Seite landet bei seiner Anfrage
+  await kofi.goto(`/mix/${chain}`);
+  await expect(kofi).toHaveURL(new RegExp(`/mix/${chain}/ask$`));
+
+  await page.reload();
+  await expect(page.getByTestId("ask-status")).toHaveText(/^KOFI SENT THE TRACKS · /);
+  await expect(page.getByTestId("slot-2")).toContainText("KOFI SENT IT · DROP IT HERE");
+
+  // Datei, die der Browser nicht lesen kann (Board „Fehler und Grenzfälle“ 04)
+  await page.getByLabel("File for Ostkreuz Dub").setInputFiles({ name: "OSTKREUZ.OGG", mimeType: "audio/ogg", buffer: Buffer.from("not audio at all") });
+  await expect(page.getByTestId("slot-1")).toContainText("This file won’t open in your browser.", { timeout: 30_000 });
+
+  // Alle auf einmal: klare Treffer gehen direkt rein, eine Vermutung fragt nach (Board 01)
+  await page.getByTestId("files").setInputFiles([
+    file("Halden - Ostkreuz Dub.wav", 122, 1), file("GLASS_FLOOR_MASTER.wav", 124, 2), file("Low Ceiling (Original Mix).wav", 120, 3),
+    file("HARBOUR LIGHTS.wav", 124, 4), file("warm concrete ext.wav", 123, 5), file("basement_v2_final.wav", 125, 6),
+  ]);
+  const guess = page.getByTestId("guess");
+  await expect(guess).toContainText("BASEMENT_V2_FINAL.WAV");
+  await expect(guess).toContainText("Basement Weather?");
+  await shot(page, "mix-01-matches");
+  await guess.getByRole("button", { name: "That’s it" }).click();
+
+  for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 300_000 });
+  await expect(page.getByTestId("slot-2")).toContainText("124BPM");
+  await expect(page.getByRole("button", { name: "Build the mix" })).toBeEnabled();
+  await shot(page, "mix-01-ready");
+  expect(big).toEqual([]);
+});
+
+test("A2: Handy: Mix it on your laptop, Link per Mail an mich, Kofi am Handy mit Undo und „I'd rather mix it myself“", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "mobile", "Handy-Einstieg");
+  test.setTimeout(150_000);
+  const { luma, kofi, chain } = await setup(page, browser, info);
+
+  await page.goto(`/chain/${chain}`);
+  await expect(page.getByText("Best on a laptop. We email you the link.")).toBeVisible();
+  await page.getByRole("button", { name: /press it into a mix/i }).click();
+  await expect(page.getByRole("heading", { name: "Mix it on your laptop." })).toBeVisible();
+  await expect(page.getByText(luma.email)).toBeVisible();
+  await shot(page, "mix-mobile");
+  await page.getByRole("button", { name: "Email me the link" }).click();
+  await expect(page.getByRole("button", { name: /sent\. check your inbox/i })).toBeVisible();
+  const mail = await waitForMail(luma.email, /^Your mix link for Slow Sunday$/);
+  expect(mail.html).toContain(`/mix/${chain}`);
+  expect(mail.html).toContain("Turn off mix emails");
+
+  await kofi.goto(`/mix/${chain}/ask`);
+  await kofi.getByRole("button", { name: "I’ve sent them" }).click();
+  await kofi.getByRole("button", { name: "Not sent yet? Undo" }).click();
+  await expect(kofi.getByRole("button", { name: "I’ve sent them" })).toBeVisible();
+  await kofi.reload();
+  await expect(kofi.getByTestId("kofi-ask")).toHaveAttribute("data-sent", "0");
+  await shot(kofi, "mix-kofi-ask");
+  await kofi.getByRole("button", { name: "I’d rather mix it myself" }).click();
+  await expect(kofi).toHaveURL(new RegExp(`/mix/${chain}$`));
+  await expect(kofi.getByRole("heading", { name: "Mix it on your laptop." })).toBeVisible();
+  // Luma ist jetzt die, die gefragt wird
+  await page.goto(`/mix/${chain}`);
+  await expect(page).toHaveURL(new RegExp(`/mix/${chain}/ask$`));
+  await expect(page.getByRole("heading", { name: "Kofi wants to mix your selection." })).toBeVisible();
+});
