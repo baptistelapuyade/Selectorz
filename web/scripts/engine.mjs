@@ -15,14 +15,17 @@ const engine = join(web, '..', 'mix-engine');
 const typesOnly = process.argv.includes('--types');
 const run = (cmd, cwd) => execSync(cmd, { cwd, stdio: 'inherit', env: { ...process.env, VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true' } });
 
-if (!existsSync(join(engine, 'node_modules'))) run('npm ci --no-audit --no-fund', engine);
+// Vercel baut mit NODE_ENV=production: dann ließe npm ci die devDependencies (typescript, vite) weg.
+// Deshalb --include=dev, und neu installieren, wenn ein Werkzeug fehlt (z. B. aus einem alten Cache).
+const tools = ['typescript', 'vite'].every((t) => existsSync(join(engine, 'node_modules', t, 'package.json')));
+if (!tools) run('npm ci --include=dev --no-audit --no-fund', engine);
 
-run('npx tsc -p tsconfig.types.json', engine);
+run('npx --no-install tsc -p tsconfig.types.json', engine);
 rmSync(join(web, 'engine-types'), { recursive: true, force: true });
 cpSync(join(engine, 'dist-lib', 'types'), join(web, 'engine-types'), { recursive: true });
 if (typesOnly) process.exit(0);
 
-run('npx vite build -c vite.lib.config.ts --logLevel warn', engine);
+run('npx --no-install vite build -c vite.lib.config.ts --logLevel warn', engine);
 rmSync(join(web, 'public', 'engine'), { recursive: true, force: true });
 cpSync(join(engine, 'dist-lib'), join(web, 'public', 'engine'), { recursive: true, filter: (p) => !p.includes(`${join('dist-lib', 'types')}`) });
 
