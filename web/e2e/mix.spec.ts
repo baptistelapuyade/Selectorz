@@ -80,7 +80,7 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await guess.getByRole("button", { name: "That’s it" }).click();
 
   for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 300_000 });
-  await expect(page.getByTestId("slot-2")).toContainText("124BPM");
+  await expect(page.getByTestId("slot-2")).toContainText("124.0BPM");
   await expect(page.getByRole("button", { name: "Build the mix" })).toBeEnabled();
   await shot(page, "mix-01-ready");
 
