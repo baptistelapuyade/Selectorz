@@ -67,7 +67,7 @@ export function FirstPass({ studio, s, tracks, onOpen, onBack, onPress, note }: 
 
   const ticks: number[] = [];
   for (let m = 0; m * 300 < dur - 60; m++) ticks.push(m * 300);
-  const seek = (x: number) => void studio.seek(Math.max(0, Math.min(dur, x * dur)));
+  const seek = (x: number) => void studio.playFrom(Math.max(0, Math.min(dur, x * dur)));
   const playhead = Math.max(0, Math.min(1, pos / dur));
   const rightLine = s.phase === "stretching" ? `STRETCHING TO ${Math.round(recipe.masterBpm)} BPM · ${s.stretched} OF ${s.stretchTotal}` : nowLine(tl, pos, titles);
 

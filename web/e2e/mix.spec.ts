@@ -84,6 +84,12 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByRole("button", { name: "Build the mix" })).toBeEnabled();
   await shot(page, "mix-01-ready");
 
+  // Tempo von Hand korrigieren (wenn die Beats auseinanderlaufen)
+  await page.getByTestId("bpm-1").click();
+  await page.getByTestId("tempo-fix").getByLabel("BPM").fill("122");
+  await page.getByRole("button", { name: "Set tempo" }).click();
+  await expect(page.getByTestId("bpm-1")).toHaveText("122.0BPM");
+
   // 02 First pass (AM-07): Timeline, Kennzahlen, fünf Blends, Tracklist mit Zeiten
   await page.getByRole("button", { name: "Build the mix" }).click();
   await expect(page).toHaveURL(/\?step=pass$/);
@@ -96,6 +102,12 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("tracklist").getByRole("listitem").first()).toContainText("00:00");
   await page.getByTestId("pass-play").click();
   await expect(page.getByTestId("now-line")).toHaveText(/^NOW · /);
+  await page.getByTestId("pass-play").click();
+  // Klick in die Mix-Spur spielt ab dort
+  const lane = page.getByTestId("first-pass").locator("canvas").nth(2);
+  const box = (await lane.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
+  await expect(page.getByTestId("pass-play")).toHaveText("Pause");
   await page.getByTestId("pass-play").click();
   await shot(page, "mix-02-first-pass");
 

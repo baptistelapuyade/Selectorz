@@ -77,7 +77,7 @@ export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixVie
     <MixHeader strip={strip} step={step} reach={built ? 2 : 1} onStep={(n) => (n === 1 ? go(1) : n === 2 ? go(2) : undefined)} closeHref={`/chain/${chain.id}`} />
   );
 
-  if (step === 1) return <Records chain={chain} mix={mix} email={email} site={site} onBuild={() => void onBuild()} header={header} flash={flash || (s.phase === "planning" ? "Building your first pass…" : "")} />;
+  if (step === 1) return <Records chain={chain} mix={mix} email={email} site={site} onBuild={() => void onBuild()} onTracksChanged={() => studio.invalidate()} header={header} flash={flash || (s.phase === "planning" ? "Building your first pass…" : "")} />;
 
   return (
     <div className="flex flex-1 flex-col">

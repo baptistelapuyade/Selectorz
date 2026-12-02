@@ -84,6 +84,8 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [studio, index, target]);
 
+  // Klick in eine Spur spielt ab dort (wichtig, um eine Stelle immer wieder zu hören)
+  const pick = (f: number) => { if (s.phase === "ready") void studio.playFrom(ws + f * (we - ws)); };
   const ruler = Array.from({ length: 12 }, (_, i) => clock(ws + (i * (we - ws)) / 12, false));
   const unsure = [x.from, x.to].filter((i) => !gridOk(s.analyses[i]));
   const lpStart = Math.max(ws, x.start - 8 * bar);
@@ -133,9 +135,9 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
             </div>
             <span className="font-mono text-[10px] tracking-[0.08em]" style={{ color: A.color }}>OUT · {String(x.from + 1).padStart(2, "0")} {A.title.toUpperCase()} · {names[A.role].toUpperCase()}</span>
             <div className="relative">
-              <DotGrid cols={COLS} rows={11} pitch={6} dot={4} off={OFF} colorAt={laneColor(x.from, true)} sig={sig + "o"} />
+              <DotGrid cols={COLS} rows={11} pitch={6} dot={4} off={OFF} colorAt={laneColor(x.from, true)} sig={sig + "o"} onPick={pick} />
               <div className="h-2.5" />
-              <DotGrid cols={COLS} rows={11} pitch={6} dot={4} off={OFF} colorAt={laneColor(x.to, false)} sig={sig + "i"} />
+              <DotGrid cols={COLS} rows={11} pitch={6} dot={4} off={OFF} colorAt={laneColor(x.to, false)} sig={sig + "i"} onPick={pick} />
               <div className="pointer-events-none absolute inset-y-0 box-border border-l-2 border-bg bg-bg/[0.08]" style={{ left: pct(x.start), width: len ? `calc(${pct(x.end)} - ${pct(x.start)})` : "2px", borderRight: len ? "2px dashed #EDEDEA" : 0 }} aria-hidden>
                 <span className="absolute -left-0.5 -top-5 flex h-[18px] items-center whitespace-nowrap rounded-full px-2 font-mono text-[9px] font-semibold tracking-[0.08em] text-ink" style={{ background: A.color }}>OUT</span>
                 <span className="absolute -bottom-[22px] -left-0.5 flex h-[18px] items-center whitespace-nowrap rounded-full px-2 font-mono text-[9px] font-semibold tracking-[0.08em] text-ink" style={{ background: B.color }}>IN · BAR {inBar}</span>
@@ -145,7 +147,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
                   <span className="absolute left-1.5 top-1/2 flex h-5 -translate-y-1/2 items-center whitespace-nowrap rounded-full bg-bg px-2 font-mono text-[9px] font-semibold tracking-[0.08em] text-ink">BASS SWAP</span>
                 </div>
               )}
-              {s.playing && pos >= ws && pos <= we && (
+              {pos > 0 && pos >= ws && pos <= we && (
                 <div className="pointer-events-none absolute inset-y-0 w-px bg-bg/70" style={{ left: pct(pos) }} aria-hidden />
               )}
             </div>
@@ -157,6 +159,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: A.color }} /><span className="h-2 w-2 rounded-full" style={{ background: B.color }} />PLAYING</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: dim(A.color) }} /><span className="h-2 w-2 rounded-full" style={{ background: dim(B.color) }} />BASS OUT</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#3A3A42]" />IN THE FILE, NOT IN THE MIX</span>
+            <span className="ml-auto">CLICK A LANE TO PLAY FROM THERE</span>
           </div>
         </div>
       </div>

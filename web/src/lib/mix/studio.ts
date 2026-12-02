@@ -72,7 +72,11 @@ class Studio {
     let recipe = this.auto;
     // Gespeichertes Rezept übernehmen, wenn es zu den Tracks passt und nicht schlechter ist als die Automatik
     if (storedRecipeFits(stored, ids) && acceptEdit(E.validateRecipe(this.auto, analyses), E.validateRecipe(stored, analyses))) recipe = stored;
-    await this.apply(recipe, { save: recipe === this.auto && version === 0 ? true : false });
+    // Tempo kommt immer aus der aktuellen Analyse (z. B. nach „Fix the tempo“)
+    const fresh = recipe === this.auto;
+    const tempoChanged = recipe.tracks.some((t, i) => t.bpm !== analyses[i].bpm);
+    if (tempoChanged) recipe = { ...recipe, tracks: recipe.tracks.map((t, i) => ({ ...t, bpm: analyses[i].bpm })) };
+    await this.apply(recipe, { save: (fresh && version === 0) || tempoChanged });
   }
 
   /** Neues Rezept übernehmen: Zeitleiste neu, fehlende Streckungen nachziehen, ggf. weiter abspielen. */
@@ -148,6 +152,12 @@ class Studio {
   async seek(t: number) {
     this.lastPos = t;
     if (this.state.playing) await this.playAt(t);
+  }
+
+  /** Klick in eine Spur: ab dieser Stelle abspielen (eine laufende Schleife bleibt bestehen). */
+  async playFrom(t: number) {
+    this.lastPos = t;
+    await this.playAt(t);
   }
 
   /** „Listen to this blend“ / „Stop listening“ */
@@ -228,6 +238,13 @@ class Studio {
     const res = await this.saver(r, this.state.version);
     if (res.ok) this.set({ version: res.version, save: "saved" });
     else this.set({ save: res.code === "stale" ? "stale" : res.code === "locked" ? "locked" : "error" });
+  }
+
+  /** Tracks haben sich geändert (z. B. Tempo korrigiert): neu bauen beim nächsten „Build the mix“, Rezept bleibt gespeichert. */
+  invalidate(id?: string) {
+    this.pause();
+    if (id) this.media.delete(id); else this.media.clear();
+    this.set({ phase: "idle", timeline: null, loop: null });
   }
 
   dispose() {
