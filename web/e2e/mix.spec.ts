@@ -74,7 +74,7 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   ];
   await page.getByTestId("files").setInputFiles(six);
   const guess = page.getByTestId("guess");
-  await expect(guess).toContainText("Your file: basement_v2_final.wav");
+  await expect(guess).toContainText("basement_v2_final.wav");
   await expect(guess).toContainText("Basement Weather?");
   await shot(page, "mix-01-matches");
   await guess.getByRole("button", { name: "That’s it" }).click();

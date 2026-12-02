@@ -7,6 +7,7 @@ import { askTracks, emailMeLink, remindTracks } from "@/app/(build)/mix/actions"
 import { DotWave } from "@/components/mix/dot-wave";
 import { ago, firstName, type Chain, type Role } from "@/lib/chains";
 import { askMessage, askPath, type MixView } from "@/lib/mix/types";
+import { pickableFor } from "@/lib/mix/match";
 import { gridOk, useSession, type Slot } from "@/lib/mix/session";
 import { palette, selectionTitle } from "@/lib/selection";
 
@@ -304,12 +305,21 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
             )}
 
             {guesses.length > 0 && (
-              <div className="mt-8 flex flex-col gap-4" data-testid="matches">
-                <h3 className="text-[18px] font-semibold tracking-[-0.01em]">Is this the right track?</h3>
-                <div className="flex flex-col gap-2.5">
-                  {guesses.map((g, k) => <GuessRow key={`${g.file.name}-${k}`} g={g} entries={openFor()} colorOf={colorOf} onPick={(p) => session.confirm(g.file, p)} />)}
+              <div className="mt-8 flex flex-col gap-3.5" data-testid="matches">
+                <div className="rounded-[6px] border border-line bg-surface">
+                  {guesses.map((g, k) => (
+                    <GuessRow
+                      key={`${g.file.name}-${k}`}
+                      g={g}
+                      first={k === 0}
+                      // Jeder Track nimmt nur eine Datei: offene Tracks ohne die, die eine andere Zeile schon vermutet
+                      entries={pickableFor(openFor(), guesses, k)}
+                      colorOf={colorOf}
+                      onPick={(p) => session.confirm(g.file, p)}
+                    />
+                  ))}
                 </div>
-                <p className="text-[14px] leading-[1.45] text-ink-3">Clear matches go straight in. Only a guess asks for a tap.</p>
+                <p className="text-[14px] leading-[1.45] text-ink-3">Clear matches go straight in. Only a guess asks for a tap. Each track can only take one file.</p>
               </div>
             )}
 
@@ -388,50 +398,35 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
   );
 }
 
-function GuessRow({ g, entries, colorOf, onPick }: {
-  g: { file: File; position: number | null };
+function GuessRow({ g, first, entries, colorOf, onPick }: {
+  g: { file: File; position: number | null }; first: boolean;
   entries: { position: number; title: string; artist: string; role: Role }[]; colorOf: (r: Role) => string; onPick: (p: number | null) => void;
 }) {
   const [change, setChange] = useState(g.position === null);
   const guess = entries.find((e) => e.position === g.position);
-  const num = (p: number) => String(p).padStart(2, "0");
   return (
-    <div className="flex flex-col gap-4 rounded-[6px] border border-line bg-surface px-[18px] py-4" data-testid="guess">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
-          {guess && !change ? (
-            <>
-              <span className="flex items-center gap-2.5">
-                <span className="flex h-6 w-9 flex-none items-center justify-center rounded-full font-mono text-[11px] font-semibold text-ink" style={{ background: colorOf(guess.role) }}>{num(guess.position)}</span>
-                <span className="truncate text-[22px] font-extrabold leading-none tracking-[-0.03em]">{guess.title}?</span>
-              </span>
-              {guess.artist && <span className="text-[15px] text-ink-2">{guess.artist}</span>}
-            </>
-          ) : (
-            <span className="text-[18px] font-semibold">Which track is it?</span>
-          )}
-          <span className="truncate text-[14px] text-ink-3">Your file: <span className="font-semibold text-ink-2">{g.file.name}</span></span>
-        </span>
+    <div className={`flex min-h-[76px] flex-wrap items-center gap-x-4 gap-y-3 px-[18px] py-3.5 ${first ? "" : "border-t border-line"}`} data-testid="guess">
+      <span className="flex min-w-0 flex-[1_1_300px] flex-col gap-[5px]">
+        <span className="truncate text-[14px] font-semibold text-ink-3">{g.file.name}</span>
         {guess && !change && (
-          <span className="flex gap-2">
-            <button type="button" onClick={() => onPick(guess.position)} className="h-11 rounded-full border-2 border-ink bg-ink px-[18px] text-[14px] font-semibold text-bg">That’s it</button>
-            <button type="button" onClick={() => setChange(true)} className="h-11 rounded-full border-[1.5px] border-ink px-[18px] text-[14px] font-semibold">Change</button>
+          <span className="flex min-w-0 items-baseline gap-2.5">
+            <span aria-hidden className="h-2.5 w-2.5 flex-none self-center rounded-full" style={{ background: colorOf(guess.role) }} />
+            <span className="whitespace-nowrap text-[20px] font-extrabold tracking-[-0.02em]">{guess.title}?</span>
+            {guess.artist && <span className="truncate text-[15px] text-ink-2">{guess.artist}</span>}
           </span>
         )}
-      </div>
-      {(change || !guess) && (
-        <ul className="flex flex-col border-t border-line" aria-label={`Track for ${g.file.name}`}>
-          {entries.map((e) => (
-            <li key={e.position} className="border-b border-line">
-              <button type="button" onClick={() => onPick(e.position)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-bg">
-                <span className="flex h-6 w-9 flex-none items-center justify-center rounded-full font-mono text-[11px] font-semibold text-ink" style={{ background: colorOf(e.role) }}>{num(e.position)}</span>
-                <span className="min-w-0 flex-1 truncate text-[17px] font-semibold">{e.title}</span>
-                <span className="truncate text-[14px] text-ink-3">{e.artist}</span>
-              </button>
-            </li>
-          ))}
-          <li><button type="button" onClick={() => onPick(null)} className="flex min-h-12 w-full items-center text-left text-[15px] font-semibold underline underline-offset-[3px]">None of these</button></li>
-        </ul>
+      </span>
+      {guess && !change ? (
+        <span className="flex gap-2">
+          <button type="button" onClick={() => onPick(guess.position)} className="h-11 rounded-full border-2 border-ink bg-ink px-[18px] text-[14px] font-semibold text-bg">That’s it</button>
+          <button type="button" onClick={() => setChange(true)} className="h-11 rounded-full border-[1.5px] border-ink px-[18px] text-[14px] font-semibold">Change</button>
+        </span>
+      ) : (
+        <select aria-label={`Track for ${g.file.name}`} defaultValue="" onChange={(ev) => onPick(ev.target.value === "none" ? null : Number(ev.target.value))} className="h-11 min-w-[260px] rounded-full border-[1.5px] border-ink bg-surface px-3.5 text-[15px] font-semibold">
+          <option value="" disabled>Which track is it?</option>
+          {entries.map((e) => <option key={e.position} value={e.position}>{String(e.position).padStart(2, "0")} · {e.title}{e.artist ? ` – ${e.artist}` : ""}</option>)}
+          <option value="none">None of these</option>
+        </select>
       )}
     </div>
   );

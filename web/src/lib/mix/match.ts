@@ -58,3 +58,8 @@ export function matchFiles(files: string[], tracks: MatchTrack[], taken: number[
   }
   return files.map((_, f) => out.get(f) ?? { file: f, position: null, sure: false });
 }
+
+/** Tracks, die Zeile k im Dropdown anbieten darf: offen und von keiner anderen Zeile vermutet (jeder Track nur eine Datei). */
+export function pickableFor<T extends { position: number }>(open: T[], guesses: { position: number | null }[], k: number): T[] {
+  return open.filter((e) => !guesses.some((o, j) => j !== k && o.position === e.position));
+}

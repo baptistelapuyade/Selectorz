@@ -43,3 +43,14 @@ describe("Zuordnung Datei → Track (Board „Fehler und Grenzfälle“ 01)", ()
     expect(matchFiles(["04.wav"], tracks)).toEqual([{ file: 0, position: null, sure: false }]);
   });
 });
+
+describe("pickableFor", async () => {
+  const { pickableFor } = await import("./match");
+  it("jeder Track nur für eine Datei", () => {
+    const open = [{ position: 2 }, { position: 4 }, { position: 6 }];
+    const guesses = [{ position: 6 }, { position: null }, { position: 4 }];
+    expect(pickableFor(open, guesses, 0).map((e) => e.position)).toEqual([2, 6]);
+    expect(pickableFor(open, guesses, 1).map((e) => e.position)).toEqual([2]);
+    expect(pickableFor(open, guesses, 2).map((e) => e.position)).toEqual([2, 4]);
+  });
+});
