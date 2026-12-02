@@ -173,3 +173,22 @@ export function editorWindow(bars: number): { total: number; before: number } {
   const total = Math.max(48, Math.ceil((bars + 32) / 8) * 8);
   return { total, before: Math.floor((total - bars) / 2 / 8) * 8 };
 }
+
+/** Änderung an einem Blend anwenden (wie editTransition der Engine, ohne Prüfung). */
+export function patchTransition(recipe: MixRecipe, index: number, patch: { outBarDelta?: number; inBarDelta?: number; bars?: number; style?: "blend" | "quick" | "cut"; bassSwap?: boolean }): MixRecipe {
+  const t = { ...recipe.transitions[index], edited: true };
+  if (patch.outBarDelta) t.outBar += patch.outBarDelta;
+  if (patch.inBarDelta) t.inBar += patch.inBarDelta;
+  if (patch.bars !== undefined && patch.bars !== t.bars) { t.bars = patch.bars; t.bassSwapBar = patch.bars / 2; }
+  if (patch.style) t.style = patch.style;
+  if (patch.bassSwap !== undefined) t.bassSwap = patch.bassSwap;
+  return { ...recipe, transitions: recipe.transitions.map((x, i) => (i === index ? t : x)) };
+}
+
+/**
+ * Darf eine Änderung rein? Ja, wenn das Rezept danach gültig ist – oder wenn es schon vorher
+ * an anderer Stelle ungültig war und die Änderung daran nichts verschlechtert (gleicher Fehler).
+ */
+export function acceptEdit(errBefore: string | null, errAfter: string | null): boolean {
+  return errAfter === null || (errBefore !== null && errAfter === errBefore);
+}

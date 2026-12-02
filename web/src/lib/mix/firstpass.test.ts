@@ -124,3 +124,20 @@ describe("Blend-Labor Hilfen", async () => {
     expect(editorWindow(32)).toEqual({ total: 64, before: 16 });
   });
 });
+
+describe("Formen trotz Fehler an anderer Stelle", async () => {
+  const { patchTransition, acceptEdit } = await import("./firstpass");
+  const { validateRecipe } = await import("../../../../mix-engine/src/engine/plan/edit");
+  it("kurze Tracks: Automatik kann ungültig sein, harmlose Änderung geht trotzdem", () => {
+    const short = [122, 124, 120, 124, 123, 125].map((b, i) => track(String(i + 1), b, 24));
+    const r = plan(short);
+    const before = validateRecipe(r, short);
+    const next = patchTransition(r, 0, { bars: 8, style: "blend" });
+    const after = validateRecipe(next, short);
+    expect(next.transitions[0]).toMatchObject({ bars: 8, bassSwapBar: 4, edited: true });
+    expect(acceptEdit(before, after)).toBe(true);
+    // gültiges Rezept, ungültige Änderung → abgelehnt
+    expect(acceptEdit(null, "kaputt")).toBe(false);
+    expect(acceptEdit("alt", "neu")).toBe(false);
+  });
+});

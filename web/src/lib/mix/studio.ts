@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import type { LivePlayer, MixRecipe, StretchPool, StretchedTrack, Timeline, TrackAnalysis, TransitionPatch } from "../../../engine-types";
 import { track as log } from "@/components/analytics";
 import { loadEngine } from "./engine";
-import { oneShiftBeats, storedRecipeFits } from "./firstpass";
+import { acceptEdit, oneShiftBeats, patchTransition, storedRecipeFits } from "./firstpass";
 import { getSession } from "./session";
 
 export type StudioPhase = "idle" | "planning" | "stretching" | "ready" | "error";
@@ -162,9 +162,10 @@ class Studio {
   async edit(index: number, patch: TransitionPatch): Promise<string | null> {
     const E = await loadEngine();
     if (!this.state.recipe) return null;
-    const r = E.editTransition(this.state.recipe, this.state.analyses, index, patch);
-    if (!r.ok) return "That's as far as it goes.";
-    await this.apply(r.recipe, { save: true });
+    const cur = this.state.recipe;
+    const next = patchTransition(cur, index, patch);
+    if (!acceptEdit(E.validateRecipe(cur, this.state.analyses), E.validateRecipe(next, this.state.analyses))) return "That's as far as it goes.";
+    await this.apply(next, { save: true });
     log("blend_shaped", { kind: Object.keys(patch).join("+") });
     return null;
   }
@@ -178,7 +179,7 @@ class Studio {
     const t = auto.transitions[index];
     if (!t) return null;
     const next: MixRecipe = { ...cur, transitions: cur.transitions.map((x, i) => (i === index ? { ...t, edited: false } : x)) };
-    if (E.validateRecipe(next, this.state.analyses)) return "The blends around it are in the way. Move them first.";
+    if (!acceptEdit(E.validateRecipe(cur, this.state.analyses), E.validateRecipe(next, this.state.analyses))) return "The blends around it are in the way. Move them first.";
     await this.apply(next, { save: true });
     return null;
   }
@@ -203,7 +204,12 @@ class Studio {
     const beats = oneShiftBeats(src, a.grid.t0 + recipe.tracks[trackIndex].gridShiftBeats * a.grid.period, a.grid.period);
     if (!beats) return null;
     const r = E.shiftGrid(recipe, analyses, trackIndex, beats);
-    if (!r.ok) return "That's as far as it goes.";
+    if (!r.ok) {
+      const next = { ...recipe, tracks: recipe.tracks.map((t, i) => (i === trackIndex ? { ...t, gridShiftBeats: t.gridShiftBeats + beats } : t)) };
+      if (a.grid.t0 + next.tracks[trackIndex].gridShiftBeats * a.grid.period < 0 || !acceptEdit(E.validateRecipe(recipe, analyses), E.validateRecipe(next, analyses))) return "That's as far as it goes.";
+      await this.apply(next, { save: true });
+      return null;
+    }
     await this.apply(r.recipe, { save: true });
     return null;
   }
