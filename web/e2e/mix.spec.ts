@@ -27,7 +27,7 @@ async function setup(page: Page, browser: import("@playwright/test").Browser, in
 
 test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“, Dateien zuordnen und lesen, ohne Upload", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "Mixen nur am Laptop; das Handy hat A2");
-  test.setTimeout(420_000);
+  test.setTimeout(900_000);
   const { kofi, chain } = await setup(page, browser, info);
 
   // Kein Audio verlässt den Browser: keine größere Anfrage an irgendeinen Server (AM-03)
@@ -68,20 +68,80 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("slot-1")).toContainText("This file won’t open in your browser.", { timeout: 30_000 });
 
   // Alle auf einmal: klare Treffer gehen direkt rein, eine Vermutung fragt nach (Board 01)
-  await page.getByTestId("files").setInputFiles([
+  const six = [
     file("Halden - Ostkreuz Dub.wav", 122, 1), file("GLASS_FLOOR_MASTER.wav", 124, 2), file("Low Ceiling (Original Mix).wav", 120, 3),
     file("HARBOUR LIGHTS.wav", 124, 4), file("warm concrete ext.wav", 123, 5), file("basement_v2_final.wav", 125, 6),
-  ]);
+  ];
+  await page.getByTestId("files").setInputFiles(six);
   const guess = page.getByTestId("guess");
-  await expect(guess).toContainText("BASEMENT_V2_FINAL.WAV");
+  await expect(guess).toContainText("Your file: basement_v2_final.wav");
   await expect(guess).toContainText("Basement Weather?");
   await shot(page, "mix-01-matches");
   await guess.getByRole("button", { name: "That’s it" }).click();
 
   for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 300_000 });
-  await expect(page.getByTestId("slot-2")).toContainText("124BPM");
+  await expect(page.getByTestId("slot-2")).toContainText("124.0BPM");
   await expect(page.getByRole("button", { name: "Build the mix" })).toBeEnabled();
   await shot(page, "mix-01-ready");
+
+  // Tempo von Hand korrigieren (wenn die Beats auseinanderlaufen)
+  await page.getByTestId("bpm-1").click();
+  await page.getByTestId("tempo-fix").getByLabel("BPM").fill("122");
+  await page.getByRole("button", { name: "Set tempo" }).click();
+  await expect(page.getByTestId("bpm-1")).toHaveText("122.0BPM");
+
+  // 02 First pass (AM-07): Timeline, Kennzahlen, fünf Blends, Tracklist mit Zeiten
+  await page.getByRole("button", { name: "Build the mix" }).click();
+  await expect(page).toHaveURL(/\?step=pass$/);
+  await expect(page.getByTestId("first-pass")).toHaveAttribute("data-phase", "ready", { timeout: 300_000 });
+  await expect(page.getByText("STEP 02 · BUILT FROM YOUR SIX TRACKS")).toBeVisible();
+  await expect(page.getByTestId("stat-0")).toHaveText(/^\d\d:\d\d$/);
+  await expect(page.getByTestId("stat-1")).toHaveText(/^1\d\dBPM$/);
+  await expect(page.getByTestId("stat-2")).toHaveText("5AUTO");
+  await expect(page.getByTestId("tracklist").getByRole("listitem")).toHaveCount(6);
+  await expect(page.getByTestId("tracklist").getByRole("listitem").first()).toContainText("00:00");
+  await page.getByTestId("pass-play").click();
+  await expect(page.getByTestId("now-line")).toHaveText(/^NOW · /);
+  await page.getByTestId("pass-play").click();
+  // Klick in die Mix-Spur spielt ab dort
+  const lane = page.getByTestId("first-pass").locator("canvas").nth(2);
+  const box = (await lane.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
+  await expect(page.getByTestId("pass-play")).toHaveText("Pause");
+  await page.getByTestId("pass-play").click();
+  await shot(page, "mix-02-first-pass");
+
+  // 03 Shape (AM-08): Blend 1 auf 8 Takte, Stil, Hören, gespeichert
+  await page.getByTestId("blend-1").click();
+  await expect(page).toHaveURL(/step=shape&blend=1$/);
+  await expect(page.getByTestId("shape-chip")).toHaveText("AUTO");
+  await page.getByRole("button", { name: "8", exact: true }).click();
+  await expect(page.getByTestId("shape-stat-2")).toHaveText("8 bars");
+  await expect(page.getByTestId("shape-chip")).toHaveText("EDITED BY YOU");
+  await page.getByRole("button", { name: "Quick", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Quick", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Blend", exact: true }).click();
+  await page.getByTestId("listen").click();
+  await expect(page.getByTestId("listen")).toHaveText("Stop listening");
+  await page.getByTestId("listen").click();
+  await expect(page.getByTestId("save-state")).toHaveText("SAVED", { timeout: 15_000 });
+  await shot(page, "mix-03-shape");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("blend-1")).toContainText("8 BARS");
+  await expect(page.getByTestId("blend-1")).toContainText("EDITED BY YOU");
+
+  // AM-11: Neuladen, Dateien erneut ablegen, gleiches Rezept
+  await page.reload();
+  await expect(page.getByTestId("mix-records")).toHaveAttribute("data-live", "1");
+  await page.getByTestId("files").setInputFiles(six);
+  await page.getByTestId("guess").getByRole("button", { name: "That’s it" }).click();
+  for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 120_000 });
+  await page.getByRole("button", { name: "Build the mix" }).click();
+  await expect(page.getByTestId("first-pass")).toHaveAttribute("data-phase", "ready", { timeout: 300_000 });
+  await expect(page.getByTestId("blend-1")).toContainText("8 BARS");
+  await expect(page.getByTestId("blend-1")).toContainText("EDITED BY YOU");
+  await expect(page.getByTestId("stat-2")).toHaveText("5EDITED");
+
   expect(big).toEqual([]);
 });
 

@@ -63,6 +63,16 @@ class MixSession {
   }
 
   /** Eine Datei für einen bestimmten Platz (Ablegen auf der Zeile, „Choose another file“) */
+  /** „Fix the tempo“: genaues BPM für einen gelesenen Track */
+  async setBpm(position: number, bpm: number) {
+    const slot = this.state.slots[position];
+    if (!slot?.analysis || !slot.file || !(bpm >= 60 && bpm <= 200)) return;
+    const a = withBpm(slot.analysis, bpm);
+    this.patch(position, { analysis: a });
+    const E = await loadEngine();
+    void E.putCachedAnalysis(E.analysisKey(slot.file, "small"), a);
+  }
+
   put(position: number, file: File) {
     this.patch(position, { file, status: "reading", progress: 0, peaks: undefined, analysis: undefined, error: undefined });
     this.queue = this.queue.then(() => this.read(position, file)).catch(() => {});
@@ -106,6 +116,19 @@ class MixSession {
 }
 
 const sessions = new Map<string, MixSession>();
+/** Tempo von Hand korrigieren: Raster mit genauer Periode, erste Eins bleibt. Auch im Cache, damit es ein Neuladen übersteht. */
+export function withBpm(a: TrackAnalysis, bpm: number): TrackAnalysis {
+  const period = 60 / bpm;
+  const barCount = Math.max(1, Math.floor((a.duration - a.grid.t0) / (4 * period) + 1e-6));
+  return {
+    ...a,
+    bpm,
+    grid: { ...a.grid, period, barCount },
+    introEndBar: Math.min(a.introEndBar, barCount),
+    outroStartBar: Math.min(a.outroStartBar, barCount),
+  };
+}
+
 export function getSession(mixId: string, positions: number[]) {
   let s = sessions.get(mixId);
   if (!s) { s = new MixSession(positions); sessions.set(mixId, s); }

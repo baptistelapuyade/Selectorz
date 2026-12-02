@@ -142,6 +142,21 @@ describe("Automix: Rezept", () => {
     await expectError(save(a, m, { big: "x".repeat(70_000) }, 1), /too_big|recipe_check/);
     await expectError(save(a, m, [] as unknown as object, 1), /bad_recipe/);
   });
+
+  it("X15: ein echtes Rezept für sechs Tracks passt unter 64 KB und kommt unverändert zurück (AM-11)", async () => {
+    const { plan } = await import("../../mix-engine/src/engine/plan/plan");
+    const tracks = [122, 124, 113, 124, 123, 125].map((bpm, i) => {
+      const period = 60 / bpm;
+      return { id: String(i + 1), title: `Track ${i + 1} with a rather long title (Extended Mix)`, bpm, duration: 1 + 192 * 4 * period,
+        grid: { t0: 1, period, beatsPerBar: 4 as const, barCount: 192, residualMs: 3, inlierShare: 0.98, downbeatConfidence: 0.9, phaseShiftMs: 0 },
+        phraseBars: 8, phraseOffset: 0, introEndBar: 32, outroStartBar: 160, loudness: -10 };
+    });
+    const recipe = plan(tracks);
+    const { a, c } = await setup();
+    const m = await start(a, c);
+    expect(await save(a, m, recipe, 0)).toBe(1);
+    expect((await view(a, c)).recipe).toEqual(JSON.parse(JSON.stringify(recipe)));
+  });
 });
 
 describe("Automix: Pressen, privater Link, Freigabe", () => {

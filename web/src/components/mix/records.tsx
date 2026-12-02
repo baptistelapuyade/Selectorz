@@ -2,7 +2,7 @@
 // Automix 01 · Platten laden (Board „01 · Platten laden v2“), am Handy „Mix it on your laptop“
 // (Board „Press it: am Laptop weitermachen v2“), Fehler und Grenzfälle 01–04, 06, 07 (Board „Fehler und Grenzfälle v2“).
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { askTracks, emailMeLink, remindTracks } from "@/app/(build)/mix/actions";
 import { DotWave } from "@/components/mix/dot-wave";
 import { ago, firstName, type Chain, type Role } from "@/lib/chains";
@@ -21,7 +21,7 @@ const Check = ({ s = 11 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="M5 12l5 5 9-10" /></svg>
 );
 
-export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixView; email: string; site: string }) {
+export function Records({ chain, mix, email, site, onBuild, header: headerEl, flash, onTracksChanged }: { chain: Chain; mix: MixView; email: string; site: string; onBuild: () => void; header: ReactNode; flash?: string; onTracksChanged: () => void }) {
   const people = chain.participants;
   const me = people.find((p) => p.me)!;
   const other = people.find((p) => !p.me)!;
@@ -41,6 +41,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   const [copied, setCopied] = useState<"" | "msg" | "link">("");
   const [peek, setPeek] = useState(false);
   const [note, setNote] = useState("");
+  const [tempoFor, setTempoFor] = useState<number | null>(null);
   const [reminded, setReminded] = useState(mix.tracks_reminded);
   const [mailed, setMailed] = useState<"" | "sent" | string>("");
   const [pending, start] = useTransition();
@@ -75,7 +76,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   const copy = async (what: "msg" | "link") => {
     try { await navigator.clipboard.writeText(what === "msg" ? msg : `${site}/mix/${chain.id}`); setCopied(what); setTimeout(() => setCopied(""), 2200); } catch { /* ohne Rechte */ }
   };
-  const build = () => setNote("Step 02 arrives with the next update. Your files stay here until you close the tab.");
+  const build = () => { if (Object.values(state.slots).filter((x) => x.status === "ready").length < 2) { setNote("Add at least two tracks to build a mix."); return; } onBuild(); };
   const remind = () => start(async () => { const r = await remindTracks(mix.id); if (r.ok) setReminded(true); else setNote(r.error); });
   const mailMe = () => start(async () => { const r = await emailMeLink(chain.id); setMailed(r.ok ? "sent" : r.error); });
 
@@ -91,27 +92,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   const picker = (r: Role) => (r === me.role ? "your pick" : `${o}’s pick`);
   const waitLabel = mix.tracks_sent ? `${o.toUpperCase()} SENT IT · DROP IT HERE` : asked ? "ASKED · DROP IT HERE WHEN IT ARRIVES" : `DROP IT HERE WHEN ${o.toUpperCase()} SENDS IT`;
 
-  const header = (
-    <>
-      <div className="hidden h-7 items-center gap-2.5 overflow-hidden whitespace-nowrap bg-ink px-4 font-mono text-[10px] tracking-[0.08em] text-bg md:flex">
-        <span>AUTOMIX</span><span aria-hidden>→</span><span>{title.toUpperCase()}</span><span aria-hidden>→</span>
-        <span>{people.find((p) => p.role === "A")?.name.toUpperCase()} × {people.find((p) => p.role === "B")?.name.toUpperCase()}</span><span aria-hidden>→</span>
-        <span>{entries.length} TRACKS</span><span aria-hidden>→</span><span>YOUR FILES STAY ON THIS COMPUTER</span>
-      </div>
-      <header className="mx-auto hidden w-full max-w-[1440px] flex-wrap items-center gap-x-8 gap-y-4 px-12 py-4 md:flex">
-        <Link href="/home" className="text-[22px] font-extrabold tracking-[-0.03em]">Selectorz</Link>
-        <nav aria-label="Mix steps" className="flex flex-[1_1_480px] justify-center">
-          <ol className="flex flex-wrap gap-1.5">
-            <li><span aria-current="step" className="flex h-[34px] items-center gap-2 rounded-full bg-ink pl-1.5 pr-3.5 text-[14px] font-semibold text-bg"><span className="flex h-[22px] items-center rounded-full bg-bg px-[7px] font-mono text-[10px] text-ink">01</span>Records</span></li>
-            {[["02", "First pass"], ["03", "Shape"], ["04", "Press it"]].map(([n, t]) => (
-              <li key={n}><span aria-disabled="true" className="flex h-[34px] items-center gap-2 rounded-full border-[1.5px] border-field-border pl-1.5 pr-3.5 text-[14px] font-semibold text-ink-3"><span className="pl-1.5 font-mono text-[10px]">{n}</span>{t}</span></li>
-            ))}
-          </ol>
-        </nav>
-        <Link href={`/chain/${chain.id}`} className="font-mono text-[11px] tracking-[0.1em]">CLOSE ✕</Link>
-      </header>
-    </>
-  );
+  const header = headerEl;
 
   const slotView = (e: (typeof entries)[number], i: number) => {
     const s: Slot = state.slots[e.position] ?? { position: e.position, status: "empty", progress: 0 };
@@ -119,7 +100,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
     const waiting = s.status === "empty";
     const err = s.status === "error";
     const a = s.analysis;
-    const fileLabel = s.file ? `${s.file.name.toUpperCase()}${a ? ` · ${mmss(a.duration)}` : ""}` : "";
+    const fileLabel = s.file ? `${s.file.name}${a ? ` · ${mmss(a.duration)}` : ""}` : "";
     return (
       <li key={e.position} className="flex gap-3.5" data-testid={`slot-${e.position}`} data-status={s.status}>
         <div aria-hidden className="flex w-9 flex-none flex-col items-center">
@@ -139,8 +120,8 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
               </span>
               {s.status === "ready" && a && (
                 <span className="flex items-center gap-3.5">
-                  <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">{fileLabel}</span>
-                  <span className="text-[22px] font-extrabold tracking-[-0.03em]">{Math.round(a.bpm)}<span className="ml-1 font-mono text-[10px] font-medium tracking-[0.08em]">BPM</span></span>
+                  <span className="max-w-[260px] truncate text-[13px] text-ink-3">{fileLabel}</span>
+                  <button type="button" onClick={() => setTempoFor(tempoFor === e.position ? null : e.position)} aria-expanded={tempoFor === e.position} aria-label={`Tempo ${a.bpm.toFixed(1)} BPM, fix it`} className="rounded-[4px] text-[22px] font-extrabold tracking-[-0.03em] underline decoration-field-border decoration-2 underline-offset-4 hover:decoration-ink" data-testid={`bpm-${e.position}`}>{a.bpm.toFixed(1)}<span className="ml-1 font-mono text-[10px] font-medium tracking-[0.08em]">BPM</span></button>
                   {gridOk(a) ? (
                     <span className="flex h-[26px] items-center gap-1.5 rounded-full bg-ink px-2.5 font-mono text-[10px] tracking-[0.08em] text-bg"><Check />GRID OK</span>
                   ) : (
@@ -150,7 +131,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
               )}
               {s.status === "reading" && (
                 <span className="flex items-center gap-3.5">
-                  <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">{fileLabel}</span>
+                  <span className="max-w-[260px] truncate text-[13px] text-ink-3">{fileLabel}</span>
                   <span className="font-mono text-[11px] font-semibold tracking-[0.1em]">FINDING THE ONE… {Math.round(s.progress * 100)} %</span>
                 </span>
               )}
@@ -165,7 +146,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
                   <input type="file" accept={ACCEPT} className="sr-only" aria-label={`File for ${e.title}`} onChange={(ev) => { const f = ev.target.files?.[0]; if (f) session.put(e.position, f); ev.target.value = ""; }} />
                 </label>
               )}
-              {err && <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">{s.file?.name.toUpperCase()}</span>}
+              {err && <span className="text-[13px] text-ink-3">{s.file?.name}</span>}
             </div>
             {err && (
               <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
@@ -177,6 +158,9 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
                   <input type="file" accept={ACCEPT} className="sr-only" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) session.put(e.position, f); ev.target.value = ""; }} />
                 </label>
               </div>
+            )}
+            {tempoFor === e.position && a && (
+              <TempoFix bpm={a.bpm} title={e.title} onSet={(v) => { void session.setBpm(e.position, v); setTempoFor(null); onTracksChanged(); }} onCancel={() => setTempoFor(null)} />
             )}
             {(s.status === "ready" || s.status === "reading") && s.peaks && (
               <div className="flex flex-col gap-1.5 rounded-[6px] bg-ink p-2.5">
@@ -320,15 +304,16 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
             )}
 
             {guesses.length > 0 && (
-              <div className="mt-5 flex flex-col gap-2" data-testid="matches">
-                <div className="rounded-[6px] border border-line bg-surface">
-                  {guesses.map((g, k) => <GuessRow key={`${g.file.name}-${k}`} g={g} first={k === 0} entries={openFor()} colorOf={colorOf} onPick={(p) => session.confirm(g.file, p)} />)}
+              <div className="mt-8 flex flex-col gap-4" data-testid="matches">
+                <h3 className="text-[18px] font-semibold tracking-[-0.01em]">Is this the right track?</h3>
+                <div className="flex flex-col gap-2.5">
+                  {guesses.map((g, k) => <GuessRow key={`${g.file.name}-${k}`} g={g} entries={openFor()} colorOf={colorOf} onPick={(p) => session.confirm(g.file, p)} />)}
                 </div>
-                <p className="text-[13px] leading-[1.45] text-ink-3">Clear matches go straight in. Only a guess asks for a tap.</p>
+                <p className="text-[14px] leading-[1.45] text-ink-3">Clear matches go straight in. Only a guess asks for a tap.</p>
               </div>
             )}
 
-            <div className="h-7" />
+            <div className="h-10" />
             <ol className="flex flex-col">{entries.map(slotView)}</ol>
           </section>
         </div>
@@ -395,7 +380,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
                 {minesReady && <button type="button" onClick={build} className="font-semibold underline underline-offset-[3px]">Build with your {mine.length} for now</button>}
               </span>
             )}
-            {note && <p role="status" className="text-center text-[13px] leading-[1.45] text-ink-2">{note}</p>}
+            {(note || flash) && <p role="status" className="text-center text-[13px] leading-[1.45] text-ink-2">{note || flash}</p>}
           </div>
         </aside>
       </main>
@@ -403,33 +388,70 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   );
 }
 
-function GuessRow({ g, first, entries, colorOf, onPick }: {
-  g: { file: File; position: number | null }; first: boolean;
-  entries: { position: number; title: string; role: Role }[]; colorOf: (r: Role) => string; onPick: (p: number | null) => void;
+function GuessRow({ g, entries, colorOf, onPick }: {
+  g: { file: File; position: number | null };
+  entries: { position: number; title: string; artist: string; role: Role }[]; colorOf: (r: Role) => string; onPick: (p: number | null) => void;
 }) {
   const [change, setChange] = useState(g.position === null);
   const guess = entries.find((e) => e.position === g.position);
-  const options = useMemo(() => entries, [entries]);
+  const num = (p: number) => String(p).padStart(2, "0");
   return (
-    <div className={`flex min-h-[60px] flex-wrap items-center gap-3 px-3.5 py-2.5 ${first ? "" : "border-t border-line"}`} data-testid="guess">
-      <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-        <span className="font-mono text-[10px] tracking-[0.06em] text-ink-3">{g.file.name.toUpperCase()}</span>
-        {guess && !change && (
-          <span className="flex items-center gap-2 text-[16px] font-extrabold tracking-[-0.02em]"><span aria-hidden className="h-2 w-2 rounded-full" style={{ background: colorOf(guess.role) }} />{guess.title}?</span>
-        )}
-      </span>
-      {guess && !change ? (
-        <span className="flex gap-1.5">
-          <button type="button" onClick={() => onPick(guess.position)} className="h-9 rounded-full border-2 border-ink bg-ink px-3.5 text-[13px] font-semibold text-bg">That’s it</button>
-          <button type="button" onClick={() => setChange(true)} className="h-9 rounded-full border-[1.5px] border-ink px-3.5 text-[13px] font-semibold">Change</button>
+    <div className="flex flex-col gap-4 rounded-[6px] border border-line bg-surface px-[18px] py-4" data-testid="guess">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
+          {guess && !change ? (
+            <>
+              <span className="flex items-center gap-2.5">
+                <span className="flex h-6 w-9 flex-none items-center justify-center rounded-full font-mono text-[11px] font-semibold text-ink" style={{ background: colorOf(guess.role) }}>{num(guess.position)}</span>
+                <span className="truncate text-[22px] font-extrabold leading-none tracking-[-0.03em]">{guess.title}?</span>
+              </span>
+              {guess.artist && <span className="text-[15px] text-ink-2">{guess.artist}</span>}
+            </>
+          ) : (
+            <span className="text-[18px] font-semibold">Which track is it?</span>
+          )}
+          <span className="truncate text-[14px] text-ink-3">Your file: <span className="font-semibold text-ink-2">{g.file.name}</span></span>
         </span>
-      ) : (
-        <select aria-label={`Track for ${g.file.name}`} defaultValue="" onChange={(ev) => onPick(ev.target.value === "none" ? null : Number(ev.target.value))} className="h-9 rounded-full border-[1.5px] border-ink bg-surface px-3 text-[13px] font-semibold">
-          <option value="" disabled>Which track is it?</option>
-          {options.map((e) => <option key={e.position} value={e.position}>{String(e.position).padStart(2, "0")} · {e.title}</option>)}
-          <option value="none">None of these</option>
-        </select>
+        {guess && !change && (
+          <span className="flex gap-2">
+            <button type="button" onClick={() => onPick(guess.position)} className="h-11 rounded-full border-2 border-ink bg-ink px-[18px] text-[14px] font-semibold text-bg">That’s it</button>
+            <button type="button" onClick={() => setChange(true)} className="h-11 rounded-full border-[1.5px] border-ink px-[18px] text-[14px] font-semibold">Change</button>
+          </span>
+        )}
+      </div>
+      {(change || !guess) && (
+        <ul className="flex flex-col border-t border-line" aria-label={`Track for ${g.file.name}`}>
+          {entries.map((e) => (
+            <li key={e.position} className="border-b border-line">
+              <button type="button" onClick={() => onPick(e.position)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-bg">
+                <span className="flex h-6 w-9 flex-none items-center justify-center rounded-full font-mono text-[11px] font-semibold text-ink" style={{ background: colorOf(e.role) }}>{num(e.position)}</span>
+                <span className="min-w-0 flex-1 truncate text-[17px] font-semibold">{e.title}</span>
+                <span className="truncate text-[14px] text-ink-3">{e.artist}</span>
+              </button>
+            </li>
+          ))}
+          <li><button type="button" onClick={() => onPick(null)} className="flex min-h-12 w-full items-center text-left text-[15px] font-semibold underline underline-offset-[3px]">None of these</button></li>
+        </ul>
       )}
     </div>
+  );
+}
+
+/** „Fix the tempo“: genaues BPM aus der DJ-Software eintragen, wenn die Beats auseinanderlaufen. */
+function TempoFix({ bpm, title, onSet, onCancel }: { bpm: number; title: string; onSet: (v: number) => void; onCancel: () => void }) {
+  const [v, setV] = useState(bpm.toFixed(2));
+  const n = Number(v.replace(",", "."));
+  const ok = n >= 60 && n <= 200;
+  return (
+    <form className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[6px] bg-bg px-3.5 py-3" onSubmit={(ev) => { ev.preventDefault(); if (ok) onSet(n); }} data-testid="tempo-fix">
+      <label className="flex items-center gap-2.5 text-[15px] font-semibold">
+        Tempo of {title}
+        <input inputMode="decimal" value={v} onChange={(ev) => setV(ev.target.value)} aria-label="BPM" className="h-11 w-[104px] rounded-full border-[1.5px] border-ink bg-surface px-4 text-[17px] font-extrabold tabular-nums" />
+        <span className="font-mono text-[10px] tracking-[0.08em]">BPM</span>
+      </label>
+      <button type="submit" disabled={!ok} className="h-11 rounded-full border-2 border-ink bg-ink px-[18px] text-[14px] font-semibold text-bg disabled:opacity-50">Set tempo</button>
+      <button type="button" onClick={onCancel} className="h-11 px-2 text-[14px] font-semibold underline underline-offset-[3px]">Cancel</button>
+      <span className="flex-[1_1_100%] text-[13px] leading-[1.4] text-ink-3">Beats drifting apart? Type the exact BPM from your DJ software. The first beat stays where it is.</span>
+    </form>
   );
 }
