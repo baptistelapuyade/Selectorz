@@ -70,7 +70,8 @@ class Studio {
     const E = await loadEngine();
     this.auto = E.plan(analyses);
     let recipe = this.auto;
-    if (storedRecipeFits(stored, ids) && !E.validateRecipe(stored, analyses)) recipe = stored;
+    // Gespeichertes Rezept übernehmen, wenn es zu den Tracks passt und nicht schlechter ist als die Automatik
+    if (storedRecipeFits(stored, ids) && acceptEdit(E.validateRecipe(this.auto, analyses), E.validateRecipe(stored, analyses))) recipe = stored;
     await this.apply(recipe, { save: recipe === this.auto && version === 0 ? true : false });
   }
 
