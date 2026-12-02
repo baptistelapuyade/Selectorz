@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { sendMail } from "@/lib/mail";
 import { mixMail } from "@/lib/mix-mail";
 import { processNotifications } from "@/lib/notify";
+import { siteOrigin } from "@/lib/site-origin";
 import { createClient } from "@/lib/supabase/server";
 
 type Ok = { ok: true };
@@ -24,7 +25,6 @@ function fail(message: string | undefined): Fail {
   return { ok: false, error: code ? ERRORS[code] : "Something went wrong on our side. Try again in a moment.", code };
 }
 const isId = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
-const SITE = () => process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.selectorz.art";
 
 async function call(fn: string, args: Record<string, unknown>): Promise<Ok | Fail> {
   const supabase = await createClient();
@@ -78,7 +78,7 @@ export async function emailMeLink(chainId: string): Promise<Ok | Fail> {
     chain: { id: chainId, title: String(c.title ?? "") },
     me: people.find((p) => p.me)?.name ?? "",
     other: people.find((p) => !p.me)?.name ?? "",
-  }, SITE());
+  }, await siteOrigin());
   const ok = await sendMail({ to: email, subject: m.subject, text: m.text, html: m.html, headers: m.headers });
   return ok ? { ok: true as const } : { ok: false as const, error: "We couldn't send the email right now. Copy the link instead." };
 }
