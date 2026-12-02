@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Records } from "@/components/mix/records";
+import { MixFlow } from "@/components/mix/mix-flow";
 import type { Chain } from "@/lib/chains";
 import { AUTOMIX_ON } from "@/lib/mix/engine";
 import type { MixView } from "@/lib/mix/types";
@@ -35,7 +35,7 @@ async function Load({ params }: Props) {
   const m = mix as MixView;
   if (!m.i_mix && m.mode === "one") redirect(`/mix/${id}/ask`);
   const site = await siteOrigin();
-  return <Records chain={chain as Chain} mix={m} email={String(claims.claims.email ?? "")} site={site} />;
+  return <MixFlow chain={chain as Chain} mix={m} email={String(claims.claims.email ?? "")} site={site} />;
 }
 
 export default function MixPage(props: Props) {

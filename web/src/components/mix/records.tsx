@@ -2,7 +2,7 @@
 // Automix 01 · Platten laden (Board „01 · Platten laden v2“), am Handy „Mix it on your laptop“
 // (Board „Press it: am Laptop weitermachen v2“), Fehler und Grenzfälle 01–04, 06, 07 (Board „Fehler und Grenzfälle v2“).
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { askTracks, emailMeLink, remindTracks } from "@/app/(build)/mix/actions";
 import { DotWave } from "@/components/mix/dot-wave";
 import { ago, firstName, type Chain, type Role } from "@/lib/chains";
@@ -21,7 +21,7 @@ const Check = ({ s = 11 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="M5 12l5 5 9-10" /></svg>
 );
 
-export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixView; email: string; site: string }) {
+export function Records({ chain, mix, email, site, onBuild, header: headerEl, flash }: { chain: Chain; mix: MixView; email: string; site: string; onBuild: () => void; header: ReactNode; flash?: string }) {
   const people = chain.participants;
   const me = people.find((p) => p.me)!;
   const other = people.find((p) => !p.me)!;
@@ -75,7 +75,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   const copy = async (what: "msg" | "link") => {
     try { await navigator.clipboard.writeText(what === "msg" ? msg : `${site}/mix/${chain.id}`); setCopied(what); setTimeout(() => setCopied(""), 2200); } catch { /* ohne Rechte */ }
   };
-  const build = () => setNote("Step 02 arrives with the next update. Your files stay here until you close the tab.");
+  const build = () => { if (Object.values(state.slots).filter((x) => x.status === "ready").length < 2) { setNote("Add at least two tracks to build a mix."); return; } onBuild(); };
   const remind = () => start(async () => { const r = await remindTracks(mix.id); if (r.ok) setReminded(true); else setNote(r.error); });
   const mailMe = () => start(async () => { const r = await emailMeLink(chain.id); setMailed(r.ok ? "sent" : r.error); });
 
@@ -91,27 +91,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   const picker = (r: Role) => (r === me.role ? "your pick" : `${o}’s pick`);
   const waitLabel = mix.tracks_sent ? `${o.toUpperCase()} SENT IT · DROP IT HERE` : asked ? "ASKED · DROP IT HERE WHEN IT ARRIVES" : `DROP IT HERE WHEN ${o.toUpperCase()} SENDS IT`;
 
-  const header = (
-    <>
-      <div className="hidden h-7 items-center gap-2.5 overflow-hidden whitespace-nowrap bg-ink px-4 font-mono text-[10px] tracking-[0.08em] text-bg md:flex">
-        <span>AUTOMIX</span><span aria-hidden>→</span><span>{title.toUpperCase()}</span><span aria-hidden>→</span>
-        <span>{people.find((p) => p.role === "A")?.name.toUpperCase()} × {people.find((p) => p.role === "B")?.name.toUpperCase()}</span><span aria-hidden>→</span>
-        <span>{entries.length} TRACKS</span><span aria-hidden>→</span><span>YOUR FILES STAY ON THIS COMPUTER</span>
-      </div>
-      <header className="mx-auto hidden w-full max-w-[1440px] flex-wrap items-center gap-x-8 gap-y-4 px-12 py-4 md:flex">
-        <Link href="/home" className="text-[22px] font-extrabold tracking-[-0.03em]">Selectorz</Link>
-        <nav aria-label="Mix steps" className="flex flex-[1_1_480px] justify-center">
-          <ol className="flex flex-wrap gap-1.5">
-            <li><span aria-current="step" className="flex h-[34px] items-center gap-2 rounded-full bg-ink pl-1.5 pr-3.5 text-[14px] font-semibold text-bg"><span className="flex h-[22px] items-center rounded-full bg-bg px-[7px] font-mono text-[10px] text-ink">01</span>Records</span></li>
-            {[["02", "First pass"], ["03", "Shape"], ["04", "Press it"]].map(([n, t]) => (
-              <li key={n}><span aria-disabled="true" className="flex h-[34px] items-center gap-2 rounded-full border-[1.5px] border-field-border pl-1.5 pr-3.5 text-[14px] font-semibold text-ink-3"><span className="pl-1.5 font-mono text-[10px]">{n}</span>{t}</span></li>
-            ))}
-          </ol>
-        </nav>
-        <Link href={`/chain/${chain.id}`} className="font-mono text-[11px] tracking-[0.1em]">CLOSE ✕</Link>
-      </header>
-    </>
-  );
+  const header = headerEl;
 
   const slotView = (e: (typeof entries)[number], i: number) => {
     const s: Slot = state.slots[e.position] ?? { position: e.position, status: "empty", progress: 0 };
@@ -395,7 +375,7 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
                 {minesReady && <button type="button" onClick={build} className="font-semibold underline underline-offset-[3px]">Build with your {mine.length} for now</button>}
               </span>
             )}
-            {note && <p role="status" className="text-center text-[13px] leading-[1.45] text-ink-2">{note}</p>}
+            {(note || flash) && <p role="status" className="text-center text-[13px] leading-[1.45] text-ink-2">{note || flash}</p>}
           </div>
         </aside>
       </main>

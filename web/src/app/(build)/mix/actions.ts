@@ -17,6 +17,8 @@ const ERRORS: Record<string, string> = {
   not_ready: "Mixing starts once your selection is complete.",
   locked: "The mix is already pressed. Changing who mixes isn't possible anymore.",
   too_early: "You can send a reminder three days after asking.",
+  stale: "This mix changed in another tab. Reload to pick up the latest version.",
+  too_big: "This mix is too big to save.",
   already_reminded: "You already sent the one reminder.",
 };
 
@@ -81,4 +83,12 @@ export async function emailMeLink(chainId: string): Promise<Ok | Fail> {
   }, await siteOrigin());
   const ok = await sendMail({ to: email, subject: m.subject, text: m.text, html: m.html, headers: m.headers });
   return ok ? { ok: true as const } : { ok: false as const, error: "We couldn't send the email right now. Copy the link instead." };
+}
+
+// 02/03: Rezept speichern (nur Entscheidungen, kein Audio). Optimistisch mit Versionsnummer.
+export async function saveRecipe(mixId: string, recipe: unknown, version: number): Promise<{ ok: true; version: number } | Fail> {
+  if (!isId(mixId) || !Number.isInteger(version) || !recipe || typeof recipe !== "object") return { ok: false, error: "Something went wrong on our side. Try again in a moment." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_recipe", { p_mix: mixId, p_recipe: recipe, p_version: version });
+  return error ? fail(error.message) : { ok: true, version: Number(data) };
 }
