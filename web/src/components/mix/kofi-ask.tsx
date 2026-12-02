@@ -35,12 +35,13 @@ export function KofiAsk({ chain, mix }: { chain: Chain; mix: MixView }) {
         <span className="font-mono text-[10px] tracking-[0.1em] text-ink-3">MIX REQUEST</span>
       </header>
       <div className="mx-4 mt-1 flex flex-col gap-3.5 rounded-[14px] bg-ink px-4 py-[18px] text-bg">
-        <div className="flex items-center justify-between">
-          <span className="flex h-[30px] items-center gap-2 rounded-full pl-1 pr-3 text-[13px] font-semibold text-ink" style={{ background: col[mixer.role] }}>
-            <span aria-hidden className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-ink font-mono text-[9px] font-semibold" style={{ color: col[mixer.role] }}>{initials(mixer.name)}</span>
-            {mixer.name}
+        {/* Lange Namen: Pill bleibt einzeilig und kürzt; die Zeile rechts rutscht bei Bedarf darunter statt anzustoßen */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <span className="flex h-[30px] min-w-0 max-w-full items-center gap-2 rounded-full pl-1 pr-3 text-[13px] font-semibold text-ink" style={{ background: col[mixer.role] }}>
+            <span aria-hidden className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-ink font-mono text-[9px] font-semibold" style={{ color: col[mixer.role] }}>{initials(mixer.name)}</span>
+            <span className="truncate whitespace-nowrap">{mixer.name}</span>
           </span>
-          <span className="font-mono text-[10px] tracking-[0.1em] text-[#A6A6AC]">{title.toUpperCase()} · {chain.entries.length}/{chain.target}</span>
+          <span className="min-w-0 font-mono text-[10px] tracking-[0.1em] text-[#A6A6AC] [overflow-wrap:anywhere]">{title.toUpperCase()} · {chain.entries.length}/{chain.target}</span>
         </div>
         <h1 className="text-[44px] font-extrabold leading-[0.9] tracking-[-0.055em]">{l} wants to mix your selection.</h1>
         <span className="text-[15px] leading-[1.4] text-[#C4C4C8]">{l} has {n === "three" ? "three" : "their"} tracks ready. The mix needs yours too.</span>

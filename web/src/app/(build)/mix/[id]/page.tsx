@@ -7,6 +7,7 @@ import { Records } from "@/components/mix/records";
 import type { Chain } from "@/lib/chains";
 import { AUTOMIX_ON } from "@/lib/mix/engine";
 import type { MixView } from "@/lib/mix/types";
+import { siteOrigin } from "@/lib/site-origin";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Automix · Selectorz" };
@@ -33,7 +34,7 @@ async function Load({ params }: Props) {
   if (!mix) redirect(`/chain/${id}`);
   const m = mix as MixView;
   if (!m.i_mix && m.mode === "one") redirect(`/mix/${id}/ask`);
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.selectorz.art";
+  const site = await siteOrigin();
   return <Records chain={chain as Chain} mix={m} email={String(claims.claims.email ?? "")} site={site} />;
 }
 

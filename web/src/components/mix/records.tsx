@@ -280,9 +280,9 @@ export function Records({ chain, mix, email, site }: { chain: Chain; mix: MixVie
             {[me, other].map((p, k) => (
               <span key={p.role} className="contents">
                 {k === 1 && <span aria-hidden className="font-mono text-[13px] text-ink-3">×</span>}
-                <span className="flex h-9 items-center gap-2 rounded-full pl-2 pr-3.5 text-[14px] font-semibold" style={{ background: colorOf(p.role) }}>
-                  <span aria-hidden className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-ink font-mono text-[9px] font-semibold" style={{ color: colorOf(p.role) }}>{initials(p.name)}</span>
-                  {p.name}{p.me ? " · you" : ""}
+                <span className="flex h-9 min-w-0 max-w-full items-center gap-2 rounded-full pl-2 pr-3.5 text-[14px] font-semibold" style={{ background: colorOf(p.role) }}>
+                  <span aria-hidden className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-ink font-mono text-[9px] font-semibold" style={{ color: colorOf(p.role) }}>{initials(p.name)}</span>
+                  <span className="truncate whitespace-nowrap">{p.name}{p.me ? " · you" : ""}</span>
                 </span>
               </span>
             ))}
