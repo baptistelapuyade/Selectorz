@@ -75,9 +75,10 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await page.getByTestId("files").setInputFiles(six);
   const guess = page.getByTestId("guess");
   await expect(guess).toContainText("basement_v2_final.wav");
-  await expect(guess).toContainText("Basement Weather?");
+  // Vermutung ist schon ausgewählt und liegt im Slot
+  await expect(guess.getByRole("combobox")).toHaveValue("6");
+  await expect(guess.getByRole("combobox").locator("option:checked")).toContainText("Basement Weather");
   await shot(page, "mix-01-matches");
-  await guess.getByRole("button", { name: "That’s it" }).click();
 
   for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 300_000 });
   await expect(page.getByTestId("slot-2")).toContainText("124.0BPM");
@@ -134,7 +135,6 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await page.reload();
   await expect(page.getByTestId("mix-records")).toHaveAttribute("data-live", "1");
   await page.getByTestId("files").setInputFiles(six);
-  await page.getByTestId("guess").getByRole("button", { name: "That’s it" }).click();
   for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 120_000 });
   await page.getByRole("button", { name: "Build the mix" }).click();
   await expect(page.getByTestId("first-pass")).toHaveAttribute("data-phase", "ready", { timeout: 300_000 });
