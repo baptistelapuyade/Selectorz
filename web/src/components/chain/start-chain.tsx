@@ -100,7 +100,7 @@ export function StartChain({ name, page }: { name: string; page: PageTrack[] }) 
           </Bar>
         ) : (
           <Bar note="Nothing is sent yet. Save track 1, then share your link.">
-            <Cta onClick={go} disabled={!ready || pending}>{pending ? "Saving…" : "Save track 1 and get the link"}</Cta>
+            <Cta onClick={go} disabled={!ready} busy={pending}>{pending ? "Saving…" : "Save track 1 and get the link"}</Cta>
           </Bar>
         )}
       </main>

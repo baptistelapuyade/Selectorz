@@ -111,6 +111,7 @@ export function LiveSheet({ onVerified, onClose: done, error: outer, text }: Pro
           <button
             type="submit"
             disabled={pending}
+            aria-busy={pending}
             className="cta flex h-[58px] items-center justify-between rounded-full bg-ink px-7 text-[16px] font-semibold text-night-t1 shadow-cta disabled:bg-field-border disabled:shadow-none"
           >
             <span>{pending ? (step === "email" ? "Sending…" : tx.acting) : step === "email" ? "Send me a code" : tx.action}</span>

@@ -128,7 +128,7 @@ export function ChainRoom({ initial, page, handle = null, notify = true }: { ini
     );
     bar = (
       <Bar noteBelow note={`We email ${otherName} when it’s in. You can send the link yourself too.`}>
-        <Cta onClick={send} disabled={!pickReady(pick, taken) || pending}>{pending ? "Sending…" : `Send track ${next}`}</Cta>
+        <Cta onClick={send} disabled={!pickReady(pick, taken)} busy={pending}>{pending ? "Sending…" : `Send track ${next}`}</Cta>
       </Bar>
     );
   } else if (c.state === "active") {

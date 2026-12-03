@@ -31,9 +31,9 @@ export function OfflineDialog({ handle, pending, onConfirm, onClose }: Props) {
           <button ref={keep} type="button" onClick={close} className="h-[54px] rounded-full border-[1.5px] border-ink text-[15px] font-semibold outline-offset-2 hover:bg-ink hover:text-night-t1">
             Keep it live
           </button>
-          <button type="button" disabled={pending} onClick={onConfirm} className="flex h-[54px] items-center justify-center gap-2 rounded-full bg-error-border text-[15px] font-semibold text-white disabled:opacity-60">
+          <button type="button" disabled={pending} aria-busy={pending} onClick={onConfirm} className="flex h-[54px] items-center justify-center gap-2 rounded-full bg-error-border text-[15px] font-semibold text-white">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg>
-            {pending ? "Taking it offline…" : "Take it offline"}
+            {pending ? "Taking it offline…" : "Take it offline"}{pending && <span aria-hidden className="busy-dot" />}
           </button>
         </span>
       </section>

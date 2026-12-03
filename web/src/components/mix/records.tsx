@@ -22,7 +22,7 @@ const Check = ({ s = 11 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="M5 12l5 5 9-10" /></svg>
 );
 
-export function Records({ chain, mix, email, site, onBuild, header: headerEl, flash, onTracksChanged }: { chain: Chain; mix: MixView; email: string; site: string; onBuild: () => void; header: ReactNode; flash?: string; onTracksChanged: () => void }) {
+export function Records({ chain, mix, email, site, onBuild, building = false, header: headerEl, flash, onTracksChanged }: { chain: Chain; mix: MixView; email: string; site: string; onBuild: () => void; building?: boolean; header: ReactNode; flash?: string; onTracksChanged: () => void }) {
   const people = chain.participants;
   const me = people.find((p) => p.me)!;
   const other = people.find((p) => !p.me)!;
@@ -78,7 +78,7 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
   const copy = async (what: "msg" | "link") => {
     try { await navigator.clipboard.writeText(what === "msg" ? msg : `${site}/mix/${chain.id}`); setCopied(what); setTimeout(() => setCopied(""), 2200); } catch { /* ohne Rechte */ }
   };
-  const build = () => { if (Object.values(state.slots).filter((x) => x.status === "ready").length < 2) { setNote("Add at least two tracks to build a mix."); return; } onBuild(); };
+  const build = () => { if (building) return; if (Object.values(state.slots).filter((x) => x.status === "ready").length < 2) { setNote("Add at least two tracks to build a mix."); return; } onBuild(); };
   const remind = () => start(async () => { const r = await remindTracks(mix.id); if (r.ok) setReminded(true); else setNote(r.error); });
   const mailMe = () => start(async () => { const r = await emailMeLink(chain.id); setMailed(r.ok ? "sent" : r.error); });
 
@@ -242,8 +242,8 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
           <span className="flex h-[52px] items-center rounded-[8px] border border-field-border bg-surface px-3.5 text-[16px] font-normal">{email}</span>
         </div>
         <div className="mt-auto flex flex-col gap-2.5 border-t border-line px-4 pb-6 pt-[18px]">
-          <button type="button" disabled={pending || mailed === "sent"} onClick={mailMe} className="cta flex h-[58px] items-center justify-between rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg shadow-cta disabled:opacity-70">
-            {mailed === "sent" ? "Sent. Check your inbox" : "Email me the link"} <Arrow />
+          <button type="button" disabled={pending || mailed === "sent"} aria-busy={pending} onClick={mailMe} className="cta flex h-[58px] items-center justify-between rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg shadow-cta disabled:opacity-70">
+            {mailed === "sent" ? "Sent. Check your inbox" : pending ? "Sending…" : "Email me the link"} <Arrow />
           </button>
           <button type="button" onClick={() => copy("link")} className="text-center text-[14px] font-semibold underline underline-offset-[3px]">{copied === "link" ? "Copied ✓" : "Copy link instead"}</button>
           {mailed && mailed !== "sent" && <p role="alert" className="text-center text-[13px] text-error-text">{mailed}</p>}
@@ -300,8 +300,8 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
             {showNudge && (
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2.5" data-testid="nudge">
                 <span className="flex-[1_1_240px] text-[15px] leading-[1.45]">{o} hasn’t sent the tracks yet. A nudge, or mix what you’ve got?</span>
-                <button type="button" disabled={pending} onClick={remind} className="h-10 rounded-full border-[1.5px] border-ink px-4 text-[14px] font-semibold">Send one reminder</button>
-                <button type="button" onClick={build} className="text-[14px] font-semibold underline underline-offset-[3px]">Build with your {mine.length} for now</button>
+                <button type="button" disabled={pending} aria-busy={pending} onClick={remind} className="flex h-10 items-center gap-2.5 rounded-full border-[1.5px] border-ink px-4 text-[14px] font-semibold">{pending ? "Sending…" : "Send one reminder"}{pending && <span aria-hidden className="busy-dot" />}</button>
+                <button type="button" onClick={build} disabled={building} aria-busy={building} className="inline-flex items-center gap-2 text-[14px] font-semibold underline underline-offset-[3px]">{building ? `Building with your ${mine.length}…` : `Build with your ${mine.length} for now`}{building && <span aria-hidden className="busy-dot" />}</button>
               </div>
             )}
 
@@ -381,7 +381,7 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
               </button>
             )}
             {allReady ? (
-              <button type="button" onClick={build} className="cta flex h-[58px] items-center justify-between rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg shadow-cta">Build the mix <Arrow /></button>
+              <button type="button" onClick={build} disabled={building} aria-busy={building} data-testid="build" className="cta flex h-[58px] items-center justify-between rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg shadow-cta">{building ? "Building the mix…" : "Build the mix"} <Arrow /></button>
             ) : (
               <button type="button" onClick={build} disabled={!minesReady} aria-disabled={!minesReady} className="flex h-[52px] items-center justify-between rounded-full border-[1.5px] border-chip-border px-[22px] text-[15px] font-semibold text-ink-4">
                 Build the mix<span className="font-mono text-[10px] tracking-[0.1em]">{theirsMissing ? `WAITING FOR ${theirsMissing} FROM ${o.toUpperCase()}` : `${entries.length - ready.length} STILL READING`}</span>
@@ -390,10 +390,10 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
             {!allReady && (
               <span className="self-center text-center text-[13px] leading-[1.45] text-ink-3">
                 When all {entries.length === 6 ? "six" : entries.length} are here, Build the mix becomes the main button.{" "}
-                {minesReady && <button type="button" onClick={build} className="font-semibold underline underline-offset-[3px]">Build with your {mine.length} for now</button>}
+                {minesReady && <button type="button" onClick={build} disabled={building} aria-busy={building} className="inline-flex items-center gap-2 font-semibold underline underline-offset-[3px]">{building ? `Building with your ${mine.length}…` : `Build with your ${mine.length} for now`}{building && <span aria-hidden className="busy-dot" />}</button>}
               </span>
             )}
-            {(note || flash) && <p role="status" className="text-center text-[13px] leading-[1.45] text-ink-2">{note || flash}</p>}
+            {(note || (flash && !building)) && <p role="status" className="text-center text-[13px] leading-[1.45] text-ink-2">{note || flash}</p>}
           </div>
         </aside>
       </main>

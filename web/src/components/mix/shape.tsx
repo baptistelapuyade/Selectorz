@@ -35,6 +35,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
   const [msg, setMsg] = useState("");
   const [tempoOf, setTempoOf] = useState<number | null>(null);
   const [lvOpen, setLvOpen] = useState(false);
+  const [trying, setTrying] = useState(false);
   const A = tracks[x.from];
   const B = tracks[x.to];
   const amps = useMemo(() => s.analyses.map((a) => barAmps(a.bars)), [s.analyses]);
@@ -118,7 +119,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
             <span className="flex flex-col gap-2">
               <span className="text-[15px] leading-[1.4]"><strong>Big tempo jump.</strong> {jump.title} plays at {Math.round(jump.bpm)} BPM. Bringing it to the mix&apos;s {Math.round(recipe.masterBpm)} is a {Math.round(Math.abs(jump.pct))} % stretch. It&apos;ll still mix, but may sound stretched.</span>
               {suggestion && (
-                <button type="button" onClick={() => void studio.setTempo(suggestion)} className="h-[34px] self-start rounded-full border-[1.5px] border-ink px-3.5 text-[13px] font-semibold">Try {suggestion} BPM for the whole mix</button>
+                <button type="button" disabled={s.busy} aria-busy={trying && s.busy} onClick={() => { setTrying(true); void studio.setTempo(suggestion).finally(() => setTrying(false)); }} className="flex h-[34px] items-center gap-2 self-start rounded-full border-[1.5px] border-ink px-3.5 text-[13px] font-semibold">{trying ? `Moving the mix to ${suggestion} BPM…` : `Try ${suggestion} BPM for the whole mix`}{trying && <span aria-hidden className="busy-dot" />}</button>
               )}
             </span>
           </div>
@@ -181,6 +182,11 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
         ))}
       </dl>
 
+      {s.busy && s.phase === "ready" && (
+        <p role="status" aria-busy className="flex items-center gap-2.5 rounded-[6px] border-[1.5px] border-ink bg-surface px-4 py-3 text-[15px] font-semibold" data-testid="shape-busy">
+          <span aria-hidden className="busy-dot" />Updating the blend… {s.stretched} of {s.stretchTotal} tracks ready
+        </p>
+      )}
       {msg && (
         <p role="status" className="flex items-center gap-2.5 rounded-[6px] border-[1.5px] border-ink bg-surface px-4 py-3 text-[15px] font-semibold" data-testid="shape-msg">
           <span aria-hidden className="h-2.5 w-2.5 flex-none rounded-full bg-ink" />{msg}
@@ -295,12 +301,14 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
           onClick={() => void studio.toggleLoop(index)}
           aria-pressed={looping}
           data-testid="listen"
+          aria-busy={s.busy || s.phase !== "ready"}
           className="ml-auto flex h-[58px] min-w-[260px] items-center gap-3 rounded-full border-2 border-ink bg-ink pl-2.5 pr-[22px] text-[16px] font-semibold text-bg disabled:opacity-60"
         >
           <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-bg text-ink">
             {looping ? <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg> : <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M7 4.5v15l13-7.5z" /></svg>}
           </span>
-          {s.phase !== "ready" ? `Stretching… ${s.stretched} of ${s.stretchTotal}` : looping ? "Stop listening" : "Listen to this blend"}
+          {s.phase !== "ready" ? `Stretching… ${s.stretched} of ${s.stretchTotal}` : s.busy ? "Updating…" : looping ? "Stop listening" : "Listen to this blend"}
+          {(s.busy || s.phase !== "ready") && <span aria-hidden className="busy-dot ml-auto" />}
         </button>
         <button type="button" onClick={onAll} className="flex h-[58px] items-center rounded-full border-2 border-ink px-[26px] text-[16px] font-semibold">Done</button>
       </div>

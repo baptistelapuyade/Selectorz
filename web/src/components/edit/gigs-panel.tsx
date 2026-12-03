@@ -242,8 +242,8 @@ function GigForm({ title, initial, submit, onSaved, onCancel }: { title: string;
         {onCancel && (
           <button type="button" onClick={onCancel} className="h-10 rounded-full border-[1.5px] border-ink px-4 text-[13px] font-semibold">Cancel</button>
         )}
-        <button type="submit" disabled={pending} className="h-11 rounded-full bg-ink px-5 text-[14px] font-semibold text-night-t1 disabled:bg-field-border">
-          {pending ? "Saving…" : submit}
+        <button type="submit" disabled={pending} aria-busy={pending} className="flex h-11 items-center gap-2.5 rounded-full bg-ink px-5 text-[14px] font-semibold text-night-t1 disabled:bg-field-border aria-busy:bg-ink">
+          {pending ? "Saving…" : submit}{pending && <span aria-hidden className="busy-dot" />}
         </button>
       </span>
     </form>

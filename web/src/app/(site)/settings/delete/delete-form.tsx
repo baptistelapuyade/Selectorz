@@ -16,8 +16,8 @@ export function DeleteForm({ email }: { email: string }) {
         />
       </label>
       {state.error && <p key={state.error} className="shake text-[13px] text-error-text">{state.error}</p>}
-      <button disabled={pending} className="h-[54px] rounded-full bg-error-border text-[16px] font-semibold text-white hover:bg-error-text disabled:opacity-60">
-        {pending ? "Deleting…" : "Delete my account"}
+      <button disabled={pending} aria-busy={pending} className="flex h-[54px] items-center justify-center gap-2.5 rounded-full bg-error-border text-[16px] font-semibold text-white hover:bg-error-text">
+        {pending ? "Deleting…" : "Delete my account"}{pending && <span aria-hidden className="busy-dot" />}
       </button>
     </form>
   );
