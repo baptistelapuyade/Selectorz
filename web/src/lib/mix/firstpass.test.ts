@@ -141,3 +141,30 @@ describe("Formen trotz Fehler an anderer Stelle", async () => {
     expect(acceptEdit("alt", "neu")).toBe(false);
   });
 });
+
+describe("Länge, Lautstärke", async () => {
+  const { lengthCandidates, lengthMovedNote, clampGain, gainLabel, patchTransition, acceptEdit } = await import("./firstpass");
+  const { validateRecipe } = await import("../../../../mix-engine/src/engine/plan/edit");
+  it("32 Takte passen nicht mehr: Out-Punkt rückt früher, mit Hinweis", () => {
+    const ts = [124, 124].map((b, i) => track(String(i + 1), b, 64));
+    const r0 = plan(ts);
+    // Out ans Ende schieben, dann 32 Takte wählen
+    const late = { ...r0, transitions: [{ ...r0.transitions[0], outBar: 56, bars: 8, bassSwapBar: 4 }] };
+    const before = validateRecipe(late, ts);
+    expect(before).toBeNull();
+    let done: { note: string; ok: boolean } = { note: "", ok: false };
+    for (const d of lengthCandidates(32)) {
+      const next = patchTransition(late, 0, { bars: 32, style: "blend", ...d });
+      if (acceptEdit(before, validateRecipe(next, ts))) { done = { note: lengthMovedNote(32, d), ok: true }; break; }
+    }
+    expect(done.ok).toBe(true);
+    expect(done.note).toBe("Moved the out point 24 bars earlier so 32 bars fit.");
+  });
+  it("Lautstärke in ganzen dB, begrenzt", () => {
+    expect(clampGain(9)).toBe(6);
+    expect(clampGain(-20)).toBe(-12);
+    expect(gainLabel(0)).toBe("0 dB");
+    expect(gainLabel(-3)).toBe("−3 dB");
+    expect(gainLabel(2)).toBe("+2 dB");
+  });
+});

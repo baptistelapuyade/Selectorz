@@ -116,6 +116,23 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await page.getByTestId("blend-1").click();
   await expect(page).toHaveURL(/step=shape&blend=1$/);
   await expect(page.getByTestId("shape-chip")).toHaveText("AUTO");
+  // Länge, die nicht passt: nie stumm, immer ein Hinweis (verschoben oder „don't fit“)
+  await page.getByRole("button", { name: "32", exact: true }).click();
+  await expect(page.getByTestId("shape-msg")).toHaveText(/32 bars (fit|don’t fit|don't fit)/);
+  // Level and tempo: zu Beginn eingeklappt, Werte trotzdem sichtbar
+  const levels = page.getByTestId("levels");
+  await expect(levels.getByTestId("gain-2")).toHaveCount(0);
+  await expect(levels.getByTestId("level-sum-2")).toContainText("BPM");
+  await levels.getByRole("button", { name: /Level and tempo/ }).click();
+  await levels.getByRole("button", { name: "Fix tempo" }).first().click();
+  await expect(levels.getByTestId("tempo-fix")).toBeVisible();
+  await levels.getByRole("button", { name: "Cancel" }).click();
+  await expect(levels.getByTestId("tempo-fix")).toHaveCount(0);
+  // Pegel je Track (−1 dB)
+  const levelIn = page.getByTestId("levels").getByTestId("gain-2");
+  const before = await levelIn.textContent();
+  await page.getByTestId("levels").getByRole("button", { name: /^Quieter / }).nth(1).click(); // leise Klick-Tracks stehen schon bei +6 dB
+  await expect(levelIn).not.toHaveText(before ?? "");
   await page.getByRole("button", { name: "8", exact: true }).click();
   await expect(page.getByTestId("shape-stat-2")).toHaveText("8 bars");
   await expect(page.getByTestId("shape-chip")).toHaveText("EDITED BY YOU");

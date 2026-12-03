@@ -5,8 +5,8 @@ import { useSyncExternalStore } from "react";
 import type { LivePlayer, MixRecipe, StretchPool, StretchedTrack, Timeline, TrackAnalysis, TransitionPatch } from "../../../engine-types";
 import { track as log } from "@/components/analytics";
 import { loadEngine } from "./engine";
-import { acceptEdit, oneShiftBeats, patchTransition, storedRecipeFits } from "./firstpass";
-import { getSession } from "./session";
+import { acceptEdit, clampGain, lengthCandidates, lengthMovedNote, oneShiftBeats, patchTransition, storedRecipeFits } from "./firstpass";
+import { getSession, withBpm } from "./session";
 
 export type StudioPhase = "idle" | "planning" | "stretching" | "ready" | "error";
 export type StudioState = {
@@ -174,11 +174,18 @@ class Studio {
     const E = await loadEngine();
     if (!this.state.recipe) return null;
     const cur = this.state.recipe;
-    const next = patchTransition(cur, index, patch);
-    if (!acceptEdit(E.validateRecipe(cur, this.state.analyses), E.validateRecipe(next, this.state.analyses))) return "That's as far as it goes.";
-    await this.apply(next, { save: true });
-    log("blend_shaped", { kind: Object.keys(patch).join("+") });
-    return null;
+    const before = E.validateRecipe(cur, this.state.analyses);
+    // Neue Länge passt nicht? Dann Out- bzw. In-Punkt so weit früher, dass sie passt (mit Hinweis).
+    const tries = patch.bars !== undefined && patch.bars !== cur.transitions[index].bars ? lengthCandidates(patch.bars) : [{ outBarDelta: 0, inBarDelta: 0 }];
+    for (const d of tries) {
+      const next = patchTransition(cur, index, { ...patch, outBarDelta: (patch.outBarDelta ?? 0) + d.outBarDelta, inBarDelta: (patch.inBarDelta ?? 0) + d.inBarDelta });
+      if (!acceptEdit(before, E.validateRecipe(next, this.state.analyses))) continue;
+      await this.apply(next, { save: true });
+      log("blend_shaped", { kind: Object.keys(patch).join("+") });
+      return patch.bars !== undefined ? lengthMovedNote(patch.bars, d) || null : null;
+    }
+    if (patch.bars !== undefined) return `${patch.bars} bars don't fit between these two tracks. Try a shorter length.`;
+    return "That's as far as it goes.";
   }
 
   /** „Reset to auto“: Blend wie von der Automatik (bei aktuellem Tempo) */
@@ -193,6 +200,26 @@ class Studio {
     if (!acceptEdit(E.validateRecipe(cur, this.state.analyses), E.validateRecipe(next, this.state.analyses))) return "The blends around it are in the way. Move them first.";
     await this.apply(next, { save: true });
     return null;
+  }
+
+  /** Lautstärke eines Tracks (dB, ganze Schritte) */
+  async setGain(trackIndex: number, db: number) {
+    const cur = this.state.recipe;
+    if (!cur) return;
+    await this.apply({ ...cur, tracks: cur.tracks.map((t, i) => (i === trackIndex ? { ...t, gainDb: clampGain(db) } : t)) }, { save: true });
+    log("blend_shaped", { kind: "gain" });
+  }
+
+  /** Tempo eines Tracks von Hand (aus der DJ-Software): Raster neu, Track neu strecken, Rezept speichern. */
+  async setTrackBpm(trackIndex: number, bpm: number) {
+    const cur = this.state.recipe;
+    if (!cur || !(bpm >= 60 && bpm <= 200)) return;
+    const position = this.state.positions[trackIndex];
+    void getSession(this.mixId, this.state.positions).setBpm(position, bpm);
+    const analyses = this.state.analyses.map((a, i) => (i === trackIndex ? withBpm(a, bpm) : a));
+    this.media.delete(String(position));
+    this.set({ analyses });
+    await this.apply({ ...cur, tracks: cur.tracks.map((t, i) => (i === trackIndex ? { ...t, bpm } : t)) }, { save: true });
   }
 
   /** „Try 117 BPM for the whole mix“ */

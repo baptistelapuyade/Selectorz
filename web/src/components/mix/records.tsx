@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { askTracks, emailMeLink, remindTracks } from "@/app/(build)/mix/actions";
 import { DotWave } from "@/components/mix/dot-wave";
+import { TempoFix } from "@/components/mix/tempo-fix";
 import { ago, firstName, type Chain, type Role } from "@/lib/chains";
 import { askMessage, askPath, type MixView } from "@/lib/mix/types";
 import { gridOk, useSession, type Slot } from "@/lib/mix/session";
@@ -60,7 +61,8 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
 
   const onFiles = (list: FileList | File[] | null) => {
     const files = Array.from(list ?? []).filter((f) => f.size > 0);
-    if (files.length) session.drop(files, tracks, all);
+    // Neue Dateien: ein schon gebauter Mix muss neu gebaut werden (sonst spielt er alte Analysen/Audio)
+    if (files.length) { session.drop(files, tracks, all); onTracksChanged(); }
   };
 
   const ask = () => {
@@ -111,7 +113,7 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
           <div
             className={`flex flex-col gap-3 rounded-[6px] p-3.5 ${waiting ? "border-[1.5px] border-dashed border-field-border" : err ? "border-[1.5px] border-ink bg-surface" : "border border-line bg-surface"}`}
             onDragOver={(ev) => { ev.preventDefault(); }}
-            onDrop={(ev) => { ev.preventDefault(); ev.stopPropagation(); const f = ev.dataTransfer.files?.[0]; if (f) session.put(e.position, f); }}
+            onDrop={(ev) => { ev.preventDefault(); ev.stopPropagation(); const f = ev.dataTransfer.files?.[0]; if (f) { session.put(e.position, f); onTracksChanged(); } }}
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <span className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
@@ -122,6 +124,7 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
                 <span className="flex items-center gap-3.5">
                   <span className="max-w-[260px] truncate text-[13px] text-ink-3">{fileLabel}</span>
                   <button type="button" onClick={() => setTempoFor(tempoFor === e.position ? null : e.position)} aria-expanded={tempoFor === e.position} aria-label={`Tempo ${a.bpm.toFixed(1)} BPM, fix it`} className="rounded-[4px] text-[22px] font-extrabold tracking-[-0.03em] underline decoration-field-border decoration-2 underline-offset-4 hover:decoration-ink" data-testid={`bpm-${e.position}`}>{a.bpm.toFixed(1)}<span className="ml-1 font-mono text-[10px] font-medium tracking-[0.08em]">BPM</span></button>
+                  <button type="button" onClick={() => setTempoFor(tempoFor === e.position ? null : e.position)} className="text-[13px] font-semibold underline underline-offset-[3px]">Fix tempo</button>
                   {gridOk(a) ? (
                     <span className="flex h-[26px] items-center gap-1.5 rounded-full bg-ink px-2.5 font-mono text-[10px] tracking-[0.08em] text-bg"><Check />GRID OK</span>
                   ) : (
@@ -143,7 +146,7 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M5 20h14" /></svg>
                   )}
                   {e.role === me.role ? "DROP IT HERE" : waitLabel}
-                  <input type="file" accept={ACCEPT} className="sr-only" aria-label={`File for ${e.title}`} onChange={(ev) => { const f = ev.target.files?.[0]; if (f) session.put(e.position, f); ev.target.value = ""; }} />
+                  <input type="file" accept={ACCEPT} className="sr-only" aria-label={`File for ${e.title}`} onChange={(ev) => { const f = ev.target.files?.[0]; if (f) { session.put(e.position, f); onTracksChanged(); } ev.target.value = ""; }} />
                 </label>
               )}
               {err && <span className="text-[13px] text-ink-3">{s.file?.name}</span>}
@@ -155,7 +158,7 @@ export function Records({ chain, mix, email, site, onBuild, header: headerEl, fl
                 </span>
                 <label className="flex h-10 cursor-pointer items-center rounded-full border-2 border-ink bg-ink px-4 text-[14px] font-semibold text-bg">
                   Choose another file
-                  <input type="file" accept={ACCEPT} className="sr-only" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) session.put(e.position, f); ev.target.value = ""; }} />
+                  <input type="file" accept={ACCEPT} className="sr-only" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) { session.put(e.position, f); onTracksChanged(); } ev.target.value = ""; }} />
                 </label>
               </div>
             )}
@@ -422,21 +425,3 @@ function GuessRow({ file, first, current, options, onPick }: {
   );
 }
 
-/** „Fix the tempo“: genaues BPM aus der DJ-Software eintragen, wenn die Beats auseinanderlaufen. */
-function TempoFix({ bpm, title, onSet, onCancel }: { bpm: number; title: string; onSet: (v: number) => void; onCancel: () => void }) {
-  const [v, setV] = useState(bpm.toFixed(2));
-  const n = Number(v.replace(",", "."));
-  const ok = n >= 60 && n <= 200;
-  return (
-    <form className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[6px] bg-bg px-3.5 py-3" onSubmit={(ev) => { ev.preventDefault(); if (ok) onSet(n); }} data-testid="tempo-fix">
-      <label className="flex items-center gap-2.5 text-[15px] font-semibold">
-        Tempo of {title}
-        <input inputMode="decimal" value={v} onChange={(ev) => setV(ev.target.value)} aria-label="BPM" className="h-11 w-[104px] rounded-full border-[1.5px] border-ink bg-surface px-4 text-[17px] font-extrabold tabular-nums" />
-        <span className="font-mono text-[10px] tracking-[0.08em]">BPM</span>
-      </label>
-      <button type="submit" disabled={!ok} className="h-11 rounded-full border-2 border-ink bg-ink px-[18px] text-[14px] font-semibold text-bg disabled:opacity-50">Set tempo</button>
-      <button type="button" onClick={onCancel} className="h-11 px-2 text-[14px] font-semibold underline underline-offset-[3px]">Cancel</button>
-      <span className="flex-[1_1_100%] text-[13px] leading-[1.4] text-ink-3">Beats drifting apart? Type the exact BPM from your DJ software. The first beat stays where it is.</span>
-    </form>
-  );
-}

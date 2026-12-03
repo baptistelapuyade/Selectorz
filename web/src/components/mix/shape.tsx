@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { gridOk } from "@/lib/mix/session";
 import type { Studio, StudioState } from "@/lib/mix/studio";
 import { usePosition } from "@/lib/mix/studio";
-import { barAmps, blendCards, clock, dim, editorWindow, tempoSuggestion, type PassTrack } from "@/lib/mix/firstpass";
+import { barAmps, blendCards, clock, dim, editorWindow, GAIN_MAX, GAIN_MIN, gainLabel, tempoSuggestion, type PassTrack } from "@/lib/mix/firstpass";
 import { DotGrid } from "./dot-grid";
+import { TempoFix } from "./tempo-fix";
 
 const GHOST = "#3A3A42";
 const OFF = "#1E1E22";
@@ -32,6 +33,8 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
   const pos = usePosition(studio);
   const [target, setTarget] = useState<"out" | "in">("out");
   const [msg, setMsg] = useState("");
+  const [tempoOf, setTempoOf] = useState<number | null>(null);
+  const [lvOpen, setLvOpen] = useState(false);
   const A = tracks[x.from];
   const B = tracks[x.to];
   const amps = useMemo(() => s.analyses.map((a) => barAmps(a.bars)), [s.analyses]);
@@ -178,6 +181,12 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
         ))}
       </dl>
 
+      {msg && (
+        <p role="status" className="flex items-center gap-2.5 rounded-[6px] border-[1.5px] border-ink bg-surface px-4 py-3 text-[15px] font-semibold" data-testid="shape-msg">
+          <span aria-hidden className="h-2.5 w-2.5 flex-none rounded-full bg-ink" />{msg}
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-3">
         <section className="flex flex-[1_1_300px] flex-col gap-3 rounded-[6px] border border-line bg-surface p-4">
           <h2 className="text-[16px] font-semibold">Move</h2>
@@ -192,7 +201,6 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
             ))}
           </div>
           <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">BARS · ← → ON YOUR KEYBOARD, SHIFT FOR A PHRASE</span>
-          {msg && <span role="status" className="text-[13px] text-error-text">{msg}</span>}
         </section>
 
         <section className="flex flex-[1_1_260px] flex-col gap-3 rounded-[6px] border border-line bg-surface p-4">
@@ -223,6 +231,60 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
           <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">{unsure.length ? `CHECK THE GRID · ${unsure.map((i) => tracks[i].title.toUpperCase()).join(" · ")}` : "BOTH GRIDS LOOK SOLID"}</span>
         </section>
       </div>
+
+      <section className="flex flex-col rounded-[6px] border border-line bg-surface" data-testid="levels">
+        <button type="button" onClick={() => { setLvOpen(!lvOpen); setTempoOf(null); }} aria-expanded={lvOpen} className="flex min-h-16 flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-3 text-left">
+          <span className="flex flex-[1_1_260px] flex-col gap-0.5">
+            <span className="text-[16px] font-semibold">Level and tempo</span>
+            <span className="text-[13px] text-ink-3">Track too quiet, too loud, or beats drifting apart?</span>
+          </span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {[x.from, x.to].map((i) => (
+              <span key={i} className="flex items-center gap-2 font-mono text-[10px] tracking-[0.08em] text-ink" data-testid={`level-sum-${i + 1}`}>
+                <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: tracks[i].color }} />
+                {i === x.from ? "OUT" : "IN"} · {gainLabel(recipe.tracks[i].gainDb)} · {s.analyses[i].bpm.toFixed(1)} BPM
+              </span>
+            ))}
+          </span>
+          <span className="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-ink pl-4 pr-3.5 text-[14px] font-semibold">
+            {lvOpen ? "Hide" : "Show"}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={lvOpen ? "rotate-180" : ""}><path d="M6 9l6 6 6-6" /></svg>
+          </span>
+        </button>
+        {lvOpen && (
+          <div className="flex flex-col gap-3 border-t border-line px-4 pb-4 pt-1">
+            {[x.from, x.to].map((i) => {
+              const tr = tracks[i];
+              const db = recipe.tracks[i].gainDb;
+              return (
+                <div key={i} className="flex flex-col gap-2.5 pt-3">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span aria-hidden className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: tr.color }} />
+                    <span className="truncate text-[16px] font-semibold">{tr.title}</span>
+                    <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">{i === x.from ? "OUT" : "IN"}</span>
+                  </span>
+                  <div className="flex flex-wrap gap-3">
+                    <div className="flex min-h-[72px] flex-[1_1_280px] items-center gap-3 rounded-[6px] bg-bg px-4 py-3">
+                      <span className="w-[52px] font-mono text-[10px] tracking-[0.08em] text-ink-3">LEVEL</span>
+                      <button type="button" aria-label={`Quieter ${tr.title}`} disabled={db <= GAIN_MIN} onClick={() => void studio.setGain(i, db - 1)} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[18px] font-semibold disabled:opacity-40">−</button>
+                      <span className="w-[64px] text-center text-[17px] font-extrabold tabular-nums" data-testid={`gain-${i + 1}`}>{gainLabel(db)}</span>
+                      <button type="button" aria-label={`Louder ${tr.title}`} disabled={db >= GAIN_MAX} onClick={() => void studio.setGain(i, db + 1)} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[18px] font-semibold disabled:opacity-40">+</button>
+                    </div>
+                    <div className="flex min-h-[72px] flex-[1_1_280px] items-center gap-3 rounded-[6px] bg-bg px-4 py-3">
+                      <span className="w-[52px] font-mono text-[10px] tracking-[0.08em] text-ink-3">TEMPO</span>
+                      <span className="text-[17px] font-extrabold tabular-nums">{s.analyses[i].bpm.toFixed(1)} BPM</span>
+                      <button type="button" onClick={() => setTempoOf(tempoOf === i ? null : i)} aria-expanded={tempoOf === i} className="ml-auto h-10 rounded-full border-[1.5px] border-ink bg-surface px-4 text-[14px] font-semibold">Fix tempo</button>
+                    </div>
+                  </div>
+                  {tempoOf === i && (
+                    <TempoFix framed bpm={s.analyses[i].bpm} title={tr.title} onSet={(v) => { setTempoOf(null); void studio.setTrackBpm(i, v); }} onCancel={() => setTempoOf(null)} />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t-2 border-ink pt-5">
         <button type="button" onClick={() => void run(studio.reset(index))} className="h-11 px-1 text-[15px] font-semibold underline underline-offset-[3px]">Reset to auto</button>
