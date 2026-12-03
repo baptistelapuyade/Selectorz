@@ -1,7 +1,10 @@
 // Vorschau im Browser: derselbe Graph wie beim Export, nur in einem AudioContext.
 // Optional mit Mitschnitt (AudioWorklet), um Live gegen Offline zu vergleichen.
 import type { Timeline } from '../types';
-import { alignDown, buildMixGraph, QUANTUM, type MixGraph, type StretchedTrack } from './mixGraph';
+import { alignDown, buildMixGraph, dbToGain, QUANTUM, type MixGraph, type StretchedTrack } from './mixGraph';
+
+/** Überblendung beim nahtlosen Neustart (Sekunden). */
+const SWAP_FADE_S = 0.012;
 
 const TAP_SOURCE = `
 class SelectorzTap extends AudioWorkletProcessor {
@@ -35,18 +38,44 @@ export class LivePlayer {
     return this.graph ? this.mixFrom + Math.max(0, this.ctx.currentTime - this.ctxStart) : this.mixFrom;
   }
 
-  async play(tl: Timeline, media: Map<string, StretchedTrack>, fromSec: number, tap?: AudioNode): Promise<{ startFrame: number }> {
-    this.stop();
+  /**
+   * Spielt ab `fromSec`. Mit `seamless` läuft ein laufender Mix weiter, bis der neue Graph
+   * übernimmt; `fromSec` ist dann die Position jetzt, der neue Graph setzt an derselben
+   * Stelle fort (kurze Überblendung statt Pause).
+   */
+  async play(tl: Timeline, media: Map<string, StretchedTrack>, fromSec: number, tap?: AudioNode, opts: { seamless?: boolean } = {}): Promise<{ startFrame: number }> {
+    const old = opts.seamless ? this.graph : null;
+    if (old) this.graph = null;
+    else this.stop();
     await this.ctx.resume();
     const sr = this.sampleRate;
-    // gleiche Ausrichtung wie beim Export: Fensteranfang auf ein Render-Quantum
-    this.mixFrom = alignDown(Math.max(0, Math.round(fromSec * sr))) / sr;
-    const startFrame = Math.ceil(((this.ctx.currentTime + 0.25) * sr) / QUANTUM) * QUANTUM;
-    this.ctxStart = startFrame / sr;
+    const now = this.ctx.currentTime;
+    const startFrame = Math.ceil(((now + (old ? 0.06 : 0.25)) * sr) / QUANTUM) * QUANTUM;
+    const at = startFrame / sr;
+    // gleiche Ausrichtung wie beim Export: Fensteranfang auf ein Render-Quantum.
+    // Beim nahtlosen Wechsel setzt der neue Graph dort an, wo der Mix bei `at` sein wird.
+    this.mixFrom = alignDown(Math.max(0, Math.round((old ? fromSec + (at - now) : fromSec) * sr))) / sr;
+    this.ctxStart = at;
     this.graph = buildMixGraph(this.ctx, tl, media, { mixFrom: this.mixFrom, mixTo: tl.duration, ctxStart: this.ctxStart });
     this.graph.output.connect(this.ctx.destination);
     if (tap) this.graph.output.connect(tap);
+    if (old) {
+      const g = this.graph.output.gain, v = g.value;
+      g.setValueAtTime(0, at);
+      g.linearRampToValueAtTime(v, at + SWAP_FADE_S);
+      const og = old.output.gain;
+      og.setValueAtTime(og.value, at);
+      og.linearRampToValueAtTime(0, at + SWAP_FADE_S);
+      setTimeout(() => old.disconnect(), (at - now + SWAP_FADE_S) * 1000 + 100);
+    }
     return { startFrame };
+  }
+
+  /** Pegel eines Tracks ändern, während der Mix läuft (kein Neustart). */
+  setTrackGain(id: string, db: number) {
+    const trim = this.graph?.trims.get(id);
+    if (!trim) return;
+    trim.gain.setTargetAtTime(dbToGain(db), this.ctx.currentTime, 0.02);
   }
 
   stop() {

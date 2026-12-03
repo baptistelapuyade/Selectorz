@@ -100,7 +100,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
   const jump = card.jump;
 
   return (
-    <main className="mx-auto hidden w-full max-w-[1440px] flex-col gap-6 px-12 pb-16 pt-4 md:flex" data-testid="shape" data-blend={index + 1}>
+    <main className="mx-auto hidden w-full max-w-[1440px] flex-col gap-6 px-12 pb-6 pt-4 md:flex" data-testid="shape" data-blend={index + 1}>
       <button type="button" onClick={onAll} className="self-start text-[14px] font-semibold">← All blends</button>
 
       <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
@@ -292,7 +292,8 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
         )}
       </section>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t-2 border-ink pt-5">
+      {/* Bleibt unten im Fenster stehen: Hören ist nach jeder Änderung einen Klick entfernt */}
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-3 border-t-2 border-ink bg-bg pb-5 pt-5" data-testid="shape-bar">
         <button type="button" onClick={() => void run(studio.reset(index))} className="h-11 px-1 text-[15px] font-semibold underline underline-offset-[3px]">Reset to auto</button>
         <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3" data-testid="save-state">{s.save === "saving" ? "SAVING…" : s.save === "saved" ? "SAVED" : s.save === "stale" ? "CHANGED IN ANOTHER TAB · RELOAD" : s.save === "error" ? "NOT SAVED · TRY AGAIN" : ""}</span>
         <button

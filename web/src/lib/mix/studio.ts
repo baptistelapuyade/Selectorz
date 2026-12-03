@@ -108,7 +108,11 @@ class Studio {
       if (token !== this.prepToken) return;
       this.media = media;
       this.set({ phase: "ready", busy: false });
-      if (wasPlaying) await this.playAt(this.state.loop !== null ? Math.max(this.loopRange()![0], Math.min(at, this.loopRange()![1])) : at);
+      // Läuft der Mix noch, nahtlos an der aktuellen Stelle weiter (kein Stopp beim Ändern)
+      if (wasPlaying && this.state.playing) {
+        const now = this.position;
+        await this.playAt(this.state.loop !== null ? Math.max(this.loopRange()![0], Math.min(now, this.loopRange()![1])) : now, true);
+      } else if (wasPlaying) await this.playAt(at);
     } catch (e) {
       if (token !== this.prepToken) return;
       const err = e as Error;
@@ -131,11 +135,11 @@ class Studio {
     return [Math.max(0, x.start - LOOP_PAD_BARS * tl.barSeconds), Math.min(tl.duration, x.end + LOOP_PAD_BARS * tl.barSeconds)];
   }
 
-  private async playAt(t: number) {
+  private async playAt(t: number, seamless = false) {
     const tl = this.state.timeline;
     if (!tl || this.state.phase !== "ready") return;
     const p = await this.ensurePlayer();
-    await p.play(tl, this.media, Math.max(0, Math.min(t, tl.duration - 0.05)));
+    await p.play(tl, this.media, Math.max(0, Math.min(t, tl.duration - 0.05)), undefined, { seamless: seamless && p.playing });
     this.set({ playing: true });
     this.tick ??= setInterval(() => this.onTick(), 80);
   }
@@ -212,7 +216,13 @@ class Studio {
   async setGain(trackIndex: number, db: number) {
     const cur = this.state.recipe;
     if (!cur) return;
-    await this.apply({ ...cur, tracks: cur.tracks.map((t, i) => (i === trackIndex ? { ...t, gainDb: clampGain(db) } : t)) }, { save: true });
+    // Nur der Pegel: Zeitleiste neu (billig), live nachregeln, kein Neustart und kein Strecken
+    const gainDb = clampGain(db);
+    const recipe = { ...cur, tracks: cur.tracks.map((t, i) => (i === trackIndex ? { ...t, gainDb } : t)) };
+    const E = await loadEngine();
+    this.set({ recipe, timeline: E.resolveTimeline(recipe, this.state.analyses) });
+    this.queueSave();
+    this.player?.setTrackGain(recipe.tracks[trackIndex].id, gainDb);
     log("blend_shaped", { kind: "gain" });
   }
 
