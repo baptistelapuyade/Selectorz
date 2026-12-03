@@ -119,10 +119,10 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   // Länge, die nicht passt: nie stumm, immer ein Hinweis (verschoben oder „don't fit“)
   await page.getByRole("button", { name: "32", exact: true }).click();
   await expect(page.getByTestId("shape-msg")).toHaveText(/32 bars (fit|don’t fit|don't fit)/);
-  // Pegel je Track
+  // Pegel je Track (−1 dB)
   const levelIn = page.getByTestId("levels").getByTestId("gain-2");
   const before = await levelIn.textContent();
-  await page.getByTestId("levels").getByRole("button", { name: /^Louder / }).nth(1).click();
+  await page.getByTestId("levels").getByRole("button", { name: /^Quieter / }).nth(1).click(); // leise Klick-Tracks stehen schon bei +6 dB
   await expect(levelIn).not.toHaveText(before ?? "");
   await page.getByRole("button", { name: "8", exact: true }).click();
   await expect(page.getByTestId("shape-stat-2")).toHaveText("8 bars");
