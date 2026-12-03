@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { gridOk } from "@/lib/mix/session";
 import type { Studio, StudioState } from "@/lib/mix/studio";
 import { usePosition } from "@/lib/mix/studio";
-import { barAmps, blendCards, clock, dim, editorWindow, tempoSuggestion, type PassTrack } from "@/lib/mix/firstpass";
+import { barAmps, blendCards, clock, dim, editorWindow, GAIN_MAX, GAIN_MIN, gainLabel, tempoSuggestion, type PassTrack } from "@/lib/mix/firstpass";
 import { DotGrid } from "./dot-grid";
+import { TempoFix } from "./tempo-fix";
 
 const GHOST = "#3A3A42";
 const OFF = "#1E1E22";
@@ -32,6 +33,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
   const pos = usePosition(studio);
   const [target, setTarget] = useState<"out" | "in">("out");
   const [msg, setMsg] = useState("");
+  const [tempoOf, setTempoOf] = useState<number | null>(null);
   const A = tracks[x.from];
   const B = tracks[x.to];
   const amps = useMemo(() => s.analyses.map((a) => barAmps(a.bars)), [s.analyses]);
@@ -178,6 +180,47 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
         ))}
       </dl>
 
+      {msg && (
+        <p role="status" className="flex items-center gap-2.5 rounded-[6px] border-[1.5px] border-ink bg-surface px-4 py-3 text-[15px] font-semibold" data-testid="shape-msg">
+          <span aria-hidden className="h-2.5 w-2.5 flex-none rounded-full bg-ink" />{msg}
+        </p>
+      )}
+
+      <section className="flex flex-col rounded-[6px] border border-line bg-surface px-4 pb-1 pt-4" data-testid="levels">
+        <h2 className="pb-2 text-[16px] font-semibold">Level and tempo</h2>
+        {[x.from, x.to].map((i) => {
+          const tr = tracks[i];
+          const db = recipe.tracks[i].gainDb;
+          return (
+            <div key={i} className="flex flex-col border-t border-line">
+              <div className="flex min-h-[60px] flex-wrap items-center gap-x-5 gap-y-2 py-2">
+                <span className="flex min-w-0 flex-[1_1_220px] items-center gap-2.5">
+                  <span aria-hidden className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: tr.color }} />
+                  <span className="truncate text-[16px] font-semibold">{tr.title}</span>
+                  <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">{i === x.from ? "OUT" : "IN"}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">LEVEL</span>
+                  <button type="button" aria-label={`Quieter ${tr.title}`} disabled={db <= GAIN_MIN} onClick={() => void studio.setGain(i, db - 1)} className="h-10 w-10 rounded-full border-[1.5px] border-ink text-[18px] font-semibold disabled:opacity-40">−</button>
+                  <span className="w-[64px] text-center text-[17px] font-extrabold tabular-nums" data-testid={`gain-${i + 1}`}>{gainLabel(db)}</span>
+                  <button type="button" aria-label={`Louder ${tr.title}`} disabled={db >= GAIN_MAX} onClick={() => void studio.setGain(i, db + 1)} className="h-10 w-10 rounded-full border-[1.5px] border-ink text-[18px] font-semibold disabled:opacity-40">+</button>
+                </span>
+                <span className="flex items-center gap-2.5">
+                  <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">TEMPO</span>
+                  <span className="text-[17px] font-extrabold tabular-nums">{s.analyses[i].bpm.toFixed(1)}</span>
+                  <button type="button" onClick={() => setTempoOf(tempoOf === i ? null : i)} aria-expanded={tempoOf === i} className="text-[14px] font-semibold underline underline-offset-[3px]">Fix tempo</button>
+                </span>
+              </div>
+              {tempoOf === i && (
+                <div className="pb-3">
+                  <TempoFix bpm={s.analyses[i].bpm} title={tr.title} onSet={(v) => { setTempoOf(null); void studio.setTrackBpm(i, v); }} onCancel={() => setTempoOf(null)} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </section>
+
       <div className="flex flex-wrap gap-3">
         <section className="flex flex-[1_1_300px] flex-col gap-3 rounded-[6px] border border-line bg-surface p-4">
           <h2 className="text-[16px] font-semibold">Move</h2>
@@ -192,7 +235,6 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
             ))}
           </div>
           <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">BARS · ← → ON YOUR KEYBOARD, SHIFT FOR A PHRASE</span>
-          {msg && <span role="status" className="text-[13px] text-error-text">{msg}</span>}
         </section>
 
         <section className="flex flex-[1_1_260px] flex-col gap-3 rounded-[6px] border border-line bg-surface p-4">

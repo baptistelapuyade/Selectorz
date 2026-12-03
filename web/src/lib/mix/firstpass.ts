@@ -192,3 +192,30 @@ export function patchTransition(recipe: MixRecipe, index: number, patch: { outBa
 export function acceptEdit(errBefore: string | null, errAfter: string | null): boolean {
   return errAfter === null || (errBefore !== null && errAfter === errBefore);
 }
+
+/**
+ * Länge wählen, auch wenn sie an der Stelle nicht passt: Kandidaten in sinnvoller Reihenfolge
+ * (erst so lassen, dann Out-Punkt früher, dann In-Punkt früher, dann beides), in Phrasen zu 8 Takten.
+ */
+export function lengthCandidates(bars: number): { outBarDelta: number; inBarDelta: number }[] {
+  const out: { outBarDelta: number; inBarDelta: number }[] = [{ outBarDelta: 0, inBarDelta: 0 }];
+  const steps = Math.max(1, Math.ceil(bars / 8));
+  for (let k = 1; k <= steps; k++) out.push({ outBarDelta: -8 * k, inBarDelta: 0 });
+  for (let k = 1; k <= steps; k++) out.push({ outBarDelta: 0, inBarDelta: -8 * k });
+  for (let a = 1; a <= steps; a++) for (let b = 1; b <= steps; b++) out.push({ outBarDelta: -8 * a, inBarDelta: -8 * b });
+  return out;
+}
+
+/** Text, wenn wir die Punkte verschieben mussten, damit die Länge passt. */
+export function lengthMovedNote(bars: number, d: { outBarDelta: number; inBarDelta: number }): string {
+  const parts: string[] = [];
+  if (d.outBarDelta) parts.push(`the out point ${-d.outBarDelta} bars earlier`);
+  if (d.inBarDelta) parts.push(`the in point ${-d.inBarDelta} bars earlier`);
+  return parts.length ? `Moved ${parts.join(" and ")} so ${bars} bars fit.` : "";
+}
+
+/** Lautstärke: 1-dB-Schritte, sinnvoller Bereich */
+export const GAIN_MIN = -12;
+export const GAIN_MAX = 6;
+export const clampGain = (db: number) => Math.max(GAIN_MIN, Math.min(GAIN_MAX, Math.round(db)));
+export const gainLabel = (db: number) => (Math.round(db) === 0 ? "0 dB" : `${db > 0 ? "+" : "−"}${Math.abs(Math.round(db))} dB`);
