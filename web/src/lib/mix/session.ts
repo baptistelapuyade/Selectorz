@@ -42,24 +42,48 @@ class MixSession {
     this.set({ slots: { ...this.state.slots, [position]: { ...this.state.slots[position], ...p } } });
   }
 
-  /** Viele Dateien auf einmal: sichere Treffer direkt, Vermutungen zur Bestätigung (Board „Fehler und Grenzfälle“ 01). */
+  /**
+   * Viele Dateien auf einmal (Board MixMatch8): sichere Treffer direkt in ihren Slot.
+   * Vermutungen kommen ebenfalls sofort in ihren Slot und stehen zusätzlich in der Liste zum Prüfen;
+   * Dateien ohne Treffer stehen dort mit „Which track is it?“.
+   */
   drop(files: File[], tracks: MatchTrack[], allowed: number[]) {
     const taken = Object.values(this.state.slots).filter((s) => s.file && s.status !== "error").map((s) => s.position);
     const open = tracks.filter((t) => allowed.includes(t.position));
     const m = matchFiles(files.map((f) => f.name), open, taken);
     const guesses: Guess[] = [...this.state.guesses];
     for (const x of m) {
-      if (x.position !== null && x.sure) this.put(x.position, files[x.file]);
-      else guesses.push({ file: files[x.file], position: x.position });
+      if (x.position !== null) this.put(x.position, files[x.file]);
+      if (!x.sure || x.position === null) guesses.push({ file: files[x.file], position: x.position });
     }
     this.set({ guesses });
   }
 
-  /** „That's it“ / „Change“ */
-  confirm(file: File, position: number | null) {
-    const guesses = this.state.guesses.filter((g) => g.file !== file);
-    this.set({ guesses });
-    if (position !== null) this.put(position, file);
+  /**
+   * Dropdown in der Liste: Datei auf einen Track legen. Hat der Track schon eine Datei, tauschen die beiden
+   * (die andere bekommt den bisherigen Platz, oder steht ohne Track in der Liste). Fertige Analysen ziehen mit um.
+   */
+  assign(file: File, to: number) {
+    const slots = { ...this.state.slots };
+    const from = Object.values(slots).find((x) => x.file === file)?.position ?? null;
+    if (from === to) return;
+    const target = slots[to];
+    const other = target.file && target.file !== file ? target.file : null;
+    const carry = (x: Slot | undefined) => x && x.file && (x.status === "ready" || x.status === "error") ? x : null;
+    const mine = from !== null ? carry(slots[from]) : null;
+    const theirs = carry(target);
+    const empty = (p: number): Slot => ({ position: p, status: "empty", progress: 0 });
+    // Ziel bekommt diese Datei
+    slots[to] = mine ? { ...mine, position: to } : empty(to);
+    // Herkunft bekommt die andere Datei (oder wird frei)
+    if (from !== null) slots[from] = other && theirs ? { ...theirs, position: from } : empty(from);
+    let guesses = this.state.guesses.map((g) => (g.file === file ? { ...g, position: to } : g.file === other ? { ...g, position: from } : g));
+    if (!guesses.some((g) => g.file === file)) guesses = [...guesses, { file, position: to }];
+    if (other && !guesses.some((g) => g.file === other)) guesses = [...guesses, { file: other, position: from }];
+    this.set({ slots, guesses });
+    // Noch nicht fertig gelesene Dateien neu lesen (Analyse kommt aus dem Cache, wenn schon da)
+    if (!mine) this.put(to, file);
+    if (from !== null && other && !theirs) this.put(from, other);
   }
 
   /** Eine Datei für einen bestimmten Platz (Ablegen auf der Zeile, „Choose another file“) */
