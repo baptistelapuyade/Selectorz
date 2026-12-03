@@ -163,6 +163,7 @@ function FeedbackDialog({ onClose: done }: { onClose: () => void }) {
             <button
               type="submit"
               disabled={pending}
+              aria-busy={pending}
               className="cta flex h-[58px] items-center justify-between rounded-full bg-ink px-6 text-[16px] font-semibold text-night-t1 shadow-cta disabled:bg-field-border disabled:shadow-none"
             >
               <span>{pending ? "Sending…" : "Send feedback"}</span>

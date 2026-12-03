@@ -119,8 +119,8 @@ export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => vo
     </button>
   ) : (
     <span className="grid gap-2.5 md:grid-cols-[1fr_auto]">
-      <button type="button" disabled={pending} onClick={() => approve(true, true)} className="cta flex h-[54px] items-center justify-between rounded-full bg-ink px-[22px] text-[16px] font-semibold text-night-t1 disabled:bg-field-border md:h-[46px] md:px-5 md:text-[14px]">
-        {kept ? "Say yes after all" : "Approve and make a story"} <span aria-hidden className="cta-arrow">→</span>
+      <button type="button" disabled={pending} aria-busy={pending} onClick={() => approve(true, true)} className="cta flex h-[54px] items-center justify-between rounded-full bg-ink px-[22px] text-[16px] font-semibold text-night-t1 disabled:bg-field-border md:h-[46px] md:px-5 md:text-[14px]">
+        {pending ? "Saving…" : kept ? "Say yes after all" : "Approve and make a story"} <span aria-hidden className="cta-arrow">→</span>
       </button>
       {!kept && (
         <button type="button" onClick={keep} className="link-hover justify-self-center text-[14px] font-semibold underline underline-offset-[3px] md:flex md:h-[46px] md:items-center md:justify-center md:rounded-full md:border-[1.5px] md:border-field-border md:px-5 md:no-underline md:hover:border-ink">

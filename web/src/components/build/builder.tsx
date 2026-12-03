@@ -542,6 +542,7 @@ function VersionStep({ d, update, onLive }: StepProps & { onLive: (handle: strin
           type="button"
           onClick={save}
           disabled={pending}
+          aria-busy={pending}
           className="cta flex h-[58px] flex-none items-center justify-between gap-7 rounded-full bg-ink px-6 text-[16px] font-semibold text-night-t1 shadow-cta disabled:bg-field-border disabled:shadow-none md:px-7"
         >
           {pending ? "Saving…" : "Save my page"} <span aria-hidden className="cta-arrow">→</span>

@@ -85,7 +85,7 @@ function ReportDialog({ onClose: done, targetType, targetId, accountId, name }: 
               Also block {name}
             </label>
             {state.error && <p key={state.error} className="shake text-[13px] text-error-text">{state.error}</p>}
-            <button disabled={pending || !reason} className="cta flex h-[58px] items-center justify-between rounded-full bg-ink px-6 text-[16px] font-semibold text-night-t1 shadow-cta disabled:bg-field-border disabled:shadow-none">
+            <button disabled={pending || !reason} aria-busy={pending} className="cta flex h-[58px] items-center justify-between rounded-full bg-ink px-6 text-[16px] font-semibold text-night-t1 shadow-cta disabled:bg-field-border disabled:shadow-none">
               <span>{pending ? "Sending…" : "Send report"}</span><span aria-hidden className="cta-arrow">→</span>
             </button>
           </form>

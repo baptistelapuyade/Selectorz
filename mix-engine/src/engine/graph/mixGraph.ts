@@ -23,7 +23,7 @@ export const MASTER = {
   postGainDb: -0.5, // Reserve: der Kompressor hebt mit Make-up-Gain leicht an
 };
 
-const dbToGain = (db: number) => Math.pow(10, db / 20);
+export const dbToGain = (db: number) => Math.pow(10, db / 20);
 
 export interface GraphWindow {
   /** Mix-Zeit, ab der gerendert/abgespielt wird (Sekunden). */
@@ -35,8 +35,10 @@ export interface GraphWindow {
 }
 
 export interface MixGraph {
-  output: AudioNode;
+  output: GainNode;
   sources: AudioBufferSourceNode[];
+  /** Pegel je Track (Id), um ihn live zu ändern, ohne neu zu starten. */
+  trims: Map<string, GainNode>;
   disconnect(): void;
 }
 
@@ -82,6 +84,7 @@ export function buildMixGraph(ctx: BaseAudioContext, tl: Timeline, media: Map<st
   sum.connect(limiter).connect(post);
   const nodes: AudioNode[] = [sum, limiter, post];
   const sources: AudioBufferSourceNode[] = [];
+  const trims = new Map<string, GainNode>();
 
   for (const tr of tl.tracks) {
     const startF = Math.round(tr.mixStart * sr);
@@ -103,12 +106,14 @@ export function buildMixGraph(ctx: BaseAudioContext, tl: Timeline, media: Map<st
     scheduleEnvelope(fader.gain, tr.fader, w);
     src.start((ctxF + aF - fromF) / sr, (bufAtStartF + aF - startF) / sr, (bF - aF) / sr);
     sources.push(src);
+    trims.set(tr.id, trim);
     nodes.push(src, trim, low, fader);
   }
 
   return {
     output: post,
     sources,
+    trims,
     disconnect() {
       for (const s of sources) {
         try { s.stop(); } catch { /* schon gestoppt */ }

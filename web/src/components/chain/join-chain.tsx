@@ -70,7 +70,7 @@ export function JoinChain({ token, invite, page, loggedIn }: { token: string; in
           </div>
         </div>
         <Bar note={loggedIn ? "The first DJ who answers gets the spot." : "No account yet? We’ll send you a code to lock in your move."}>
-          <Cta onClick={send} disabled={!pickReady(pick, taken) || pending}>{pending ? "Sending…" : "Send track 2"}</Cta>
+          <Cta onClick={send} disabled={!pickReady(pick, taken)} busy={pending}>{pending ? "Sending…" : "Send track 2"}</Cta>
         </Bar>
       </main>
 
@@ -119,7 +119,7 @@ export function JoinChain({ token, invite, page, loggedIn }: { token: string; in
                 className="field h-14 rounded-s border border-field-border bg-surface px-4 text-[17px] font-normal outline-none focus:border-2 focus:border-ink" />
             </label>
             {error && <p role="alert" className="text-[13px] text-error-text">{error}</p>}
-            <Cta type="submit" disabled={!name.trim() || pending}>{pending ? "Sending…" : "Send track 2"}</Cta>
+            <Cta type="submit" disabled={!name.trim()} busy={pending}>{pending ? "Sending…" : "Send track 2"}</Cta>
           </form>
         </div>
       )}

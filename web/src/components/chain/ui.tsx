@@ -44,11 +44,11 @@ export function Bar({ note, children, noteBelow }: { note?: React.ReactNode; chi
   );
 }
 
-export function Cta({ children, onClick, disabled, href, type = "button" }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; href?: string; type?: "button" | "submit" }) {
+export function Cta({ children, onClick, disabled, busy = false, href, type = "button" }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; busy?: boolean; href?: string; type?: "button" | "submit" }) {
   const cls = "cta flex h-[58px] items-center justify-between gap-7 rounded-full bg-ink px-7 text-[16px] font-semibold text-night-t1 shadow-cta disabled:bg-field-border disabled:shadow-none";
   if (href) return <Link href={href} className={cls}>{children} <span aria-hidden className="cta-arrow">→</span></Link>;
   return (
-    <button type={type} onClick={onClick} disabled={disabled} className={cls}>
+    <button type={type} onClick={onClick} disabled={disabled || busy} aria-busy={busy} className={cls}>
       <span>{children}</span>
       <span aria-hidden className="cta-arrow">→</span>
     </button>

@@ -68,9 +68,9 @@ export function KofiAsk({ chain, mix }: { chain: Chain; mix: MixView }) {
             <p className="text-[14px] leading-[1.45] text-ink-3">Send the files your usual way: AirDrop, WeTransfer or your messenger. Selectorz never touches them. WAV or AIFF is best, MP3 at 320 works too.</p>
           </section>
           <div className="mt-auto flex flex-col gap-3 px-4 pb-6 pt-5">
-            <button type="button" disabled={pending} onClick={() => mark(true)} className="cta flex h-[58px] items-center justify-between rounded-full border-2 border-ink bg-ink px-[22px] text-[16px] font-semibold text-bg shadow-cta">
-              I’ve sent them
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 12l5 5 9-10" /></svg>
+            <button type="button" disabled={pending} aria-busy={pending} onClick={() => mark(true)} className="cta flex h-[58px] items-center justify-between rounded-full border-2 border-ink bg-ink px-[22px] text-[16px] font-semibold text-bg shadow-cta">
+              {pending ? "Saving…" : "I’ve sent them"}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden className="cta-arrow"><path d="M5 12l5 5 9-10" /></svg>
             </button>
             <button type="button" disabled={pending} onClick={swap} className="flex h-12 items-center justify-center rounded-full border-[1.5px] border-ink text-[15px] font-semibold">I’d rather mix it myself</button>
             {error && <p role="alert" className="text-center text-[13px] text-error-text">{error}</p>}

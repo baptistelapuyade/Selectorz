@@ -92,8 +92,15 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("bpm-1")).toHaveText("122.0BPM");
 
   // 02 First pass (AM-07): Timeline, Kennzahlen, fünf Blends, Tracklist mit Zeiten
+  // Ladezustand: der Knopf schaltet sofort um („Building the mix…“), bevor die Engine rechnet
+  await page.evaluate(() => {
+    const w = window as unknown as { sawBusy?: boolean };
+    new MutationObserver(() => { if (document.querySelector('[data-testid="build"][aria-busy="true"]')?.textContent?.includes("Building the mix…")) w.sawBusy = true; })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
   await page.getByRole("button", { name: "Build the mix" }).click();
   await expect(page).toHaveURL(/\?step=pass$/);
+  expect(await page.evaluate(() => (window as unknown as { sawBusy?: boolean }).sawBusy)).toBe(true);
   await expect(page.getByTestId("first-pass")).toHaveAttribute("data-phase", "ready", { timeout: 300_000 });
   await expect(page.getByText("STEP 02 · BUILT FROM YOUR SIX TRACKS")).toBeVisible();
   await expect(page.getByTestId("stat-0")).toHaveText(/^\d\d:\d\d$/);

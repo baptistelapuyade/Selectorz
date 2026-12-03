@@ -8,6 +8,9 @@ import { loadEngine } from "./engine";
 import { acceptEdit, clampGain, lengthCandidates, lengthMovedNote, oneShiftBeats, patchTransition, storedRecipeFits } from "./firstpass";
 import { getSession, withBpm } from "./session";
 
+/** Wartet, bis der Browser einmal gezeichnet hat, damit ein Ladezustand sichtbar ist, bevor gerechnet wird. */
+const nextPaint = () => new Promise<void>((r) => { if (typeof requestAnimationFrame === "undefined") return r(); requestAnimationFrame(() => setTimeout(r, 0)); });
+
 export type StudioPhase = "idle" | "planning" | "stretching" | "ready" | "error";
 export type StudioState = {
   phase: StudioPhase;
@@ -20,6 +23,8 @@ export type StudioState = {
   /** Fortschritt beim Strecken: fertig / gesamt */
   stretched: number;
   stretchTotal: number;
+  /** Rechnet gerade nach (Strecken nach einer Änderung), Mix ist schon gebaut */
+  busy: boolean;
   playing: boolean;
   /** Schleife um einen Blend (Index) oder null */
   loop: number | null;
@@ -35,7 +40,7 @@ const LOOP_PAD_BARS = 8;
 
 class Studio {
   state: StudioState = {
-    phase: "idle", recipe: null, timeline: null, analyses: [], positions: [], stretched: 0, stretchTotal: 0,
+    phase: "idle", recipe: null, timeline: null, analyses: [], positions: [], stretched: 0, stretchTotal: 0, busy: false,
     playing: false, loop: null, version: 0, save: "idle", error: null,
   };
   /** Ausgangsrezept der Automatik („Reset to auto“) */
@@ -67,6 +72,7 @@ class Studio {
     // Analysen tragen die Position als Id (Cache kann eine andere Id mitbringen)
     const analyses = ready.map((p) => ({ ...session.state.slots[p]!.analysis!, id: String(p) }));
     this.set({ phase: "planning", error: null, positions: ready, analyses, version });
+    await nextPaint(); // Ladezustand erst zeichnen, dann rechnet die Engine (blockiert kurz)
     const E = await loadEngine();
     this.auto = E.plan(analyses);
     let recipe = this.auto;
@@ -91,7 +97,7 @@ class Studio {
     const session = getSession(this.mixId, this.state.positions);
     const files = new Map<string, Blob>(this.state.positions.map((p) => [String(p), session.state.slots[p]!.file!]));
     const todo = timeline.tracks.filter((t) => { const m = this.media.get(t.id); return !m || m.stretch !== t.stretch || m.coverStart > t.sourceStart || m.coverEnd < t.sourceEnd; }).length;
-    if (todo) this.set({ phase: this.state.phase === "ready" ? "ready" : "stretching", stretched: timeline.tracks.length - todo, stretchTotal: timeline.tracks.length });
+    if (todo) this.set({ phase: this.state.phase === "ready" ? "ready" : "stretching", stretched: timeline.tracks.length - todo, stretchTotal: timeline.tracks.length, busy: true });
     try {
       this.pool ??= new E.StretchPool();
       const done = new Set<string>();
@@ -101,13 +107,17 @@ class Studio {
       });
       if (token !== this.prepToken) return;
       this.media = media;
-      this.set({ phase: "ready" });
-      if (wasPlaying) await this.playAt(this.state.loop !== null ? Math.max(this.loopRange()![0], Math.min(at, this.loopRange()![1])) : at);
+      this.set({ phase: "ready", busy: false });
+      // Läuft der Mix noch, nahtlos an der aktuellen Stelle weiter (kein Stopp beim Ändern)
+      if (wasPlaying && this.state.playing) {
+        const now = this.position;
+        await this.playAt(this.state.loop !== null ? Math.max(this.loopRange()![0], Math.min(now, this.loopRange()![1])) : now, true);
+      } else if (wasPlaying) await this.playAt(at);
     } catch (e) {
       if (token !== this.prepToken) return;
       const err = e as Error;
       const memory = err.name === "RangeError" || /memory|allocation/i.test(err.message);
-      this.set({ phase: "error", error: memory ? "memory" : "Something went wrong while building the mix. Reload and drop the files in again." });
+      this.set({ phase: "error", busy: false, error: memory ? "memory" : "Something went wrong while building the mix. Reload and drop the files in again." });
     }
   }
 
@@ -125,11 +135,11 @@ class Studio {
     return [Math.max(0, x.start - LOOP_PAD_BARS * tl.barSeconds), Math.min(tl.duration, x.end + LOOP_PAD_BARS * tl.barSeconds)];
   }
 
-  private async playAt(t: number) {
+  private async playAt(t: number, seamless = false) {
     const tl = this.state.timeline;
     if (!tl || this.state.phase !== "ready") return;
     const p = await this.ensurePlayer();
-    await p.play(tl, this.media, Math.max(0, Math.min(t, tl.duration - 0.05)));
+    await p.play(tl, this.media, Math.max(0, Math.min(t, tl.duration - 0.05)), undefined, { seamless: seamless && p.playing });
     this.set({ playing: true });
     this.tick ??= setInterval(() => this.onTick(), 80);
   }
@@ -206,7 +216,13 @@ class Studio {
   async setGain(trackIndex: number, db: number) {
     const cur = this.state.recipe;
     if (!cur) return;
-    await this.apply({ ...cur, tracks: cur.tracks.map((t, i) => (i === trackIndex ? { ...t, gainDb: clampGain(db) } : t)) }, { save: true });
+    // Nur der Pegel: Zeitleiste neu (billig), live nachregeln, kein Neustart und kein Strecken
+    const gainDb = clampGain(db);
+    const recipe = { ...cur, tracks: cur.tracks.map((t, i) => (i === trackIndex ? { ...t, gainDb } : t)) };
+    const E = await loadEngine();
+    this.set({ recipe, timeline: E.resolveTimeline(recipe, this.state.analyses) });
+    this.queueSave();
+    this.player?.setTrackGain(recipe.tracks[trackIndex].id, gainDb);
     log("blend_shaped", { kind: "gain" });
   }
 

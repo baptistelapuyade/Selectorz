@@ -104,6 +104,15 @@ body {
   .cta:not(:disabled):hover { transform: translateY(-2px); }
   .cta:not(:disabled):hover .cta-arrow { transform: translateX(4px); }
 }
+/* Lädt: Knopf bleibt wie er ist, Text in der Verlaufsform, Punkt pulsiert statt Pfeil */
+@keyframes busy-pulse { 0%, 100% { opacity: 0.3; transform: scale(0.75); } 50% { opacity: 1; transform: scale(1); } }
+.busy-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: busy-pulse 0.9s var(--ease-in-out) infinite; }
+.cta[aria-busy="true"] { background-color: var(--color-ink); box-shadow: var(--shadow-cta); cursor: progress; }
+.cta[aria-busy="true"] .cta-arrow { display: none; }
+.cta[aria-busy="true"]::after { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: busy-pulse 0.9s var(--ease-in-out) infinite; }
+[aria-busy="true"] { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .busy-dot, .cta[aria-busy="true"]::after { animation: none; opacity: 1; } }
+
 /* Bühne: Glow atmet langsam */
 @keyframes glow-breathe { 0%, 100% { box-shadow: var(--glow, 0 0 0 transparent); } 50% { box-shadow: var(--glow-strong, 0 0 0 transparent); } }
 .cta-stage { animation: glow-breathe 3.2s var(--ease-in-out) infinite; }

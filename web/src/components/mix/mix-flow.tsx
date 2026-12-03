@@ -31,6 +31,7 @@ export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   const { studio, state: s } = useStudio(mix.id, saver);
   const [flash, setFlash] = useState("");
   const [note, setNote] = useState("");
+  const [building, setBuilding] = useState(false);
 
   const built = !!s.timeline && s.phase !== "idle" && s.phase !== "planning";
   const want = params.get("step");
@@ -52,14 +53,18 @@ export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixVie
     const q = st === 1 ? "?" : st === 2 ? "?step=pass" : `?step=shape&blend=${(b ?? blend) + 1}`;
     router.push(q, { scroll: true });
   };
+  // Sobald der Plan steht, geht es zum First pass; dort läuft das Strecken mit Fortschritt weiter
+  useEffect(() => {
+    if (building && built && step === 1) { queueMicrotask(() => setBuilding(false)); router.push("?step=pass", { scroll: true }); }
+  }, [building, built, step, router]);
   const onBuild = async () => {
+    if (building) return;
     setFlash("");
-    if (!s.timeline) {
-      await studio.build(positions, mix.recipe, mix.recipe_version);
-      if (studio.state.phase === "error") { setFlash(studio.state.error === "memory" ? "Your laptop is out of breath. Close a few tabs and reload." : studio.state.error ?? ""); return; }
-      log("mix_built", { tracks: studio.state.positions.length, stored: mix.recipe_version > 0 });
-    }
-    go(2);
+    if (s.timeline) { go(2); return; }
+    setBuilding(true);
+    await studio.build(positions, mix.recipe, mix.recipe_version);
+    if (studio.state.phase === "error") { setBuilding(false); setFlash(studio.state.error === "memory" ? "Your laptop is out of breath. Close a few tabs and reload." : studio.state.error ?? ""); return; }
+    log("mix_built", { tracks: studio.state.positions.length, stored: mix.recipe_version > 0 });
   };
 
   const tracks: PassTrack[] = s.positions.map((p) => {
@@ -77,7 +82,7 @@ export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixVie
     <MixHeader strip={strip} step={step} reach={built ? 2 : 1} onStep={(n) => (n === 1 ? go(1) : n === 2 ? go(2) : undefined)} closeHref={`/chain/${chain.id}`} />
   );
 
-  if (step === 1) return <Records chain={chain} mix={mix} email={email} site={site} onBuild={() => void onBuild()} onTracksChanged={() => studio.invalidate()} header={header} flash={flash || (s.phase === "planning" ? "Building your first pass…" : "")} />;
+  if (step === 1) return <Records chain={chain} mix={mix} email={email} site={site} onBuild={() => void onBuild()} building={building || s.phase === "planning"} onTracksChanged={() => studio.invalidate()} header={header} flash={flash} />;
 
   return (
     <div className="flex flex-1 flex-col">

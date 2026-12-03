@@ -305,9 +305,10 @@ export function Editor({ initial, initialGigs = [] }: { initial: EditState; init
                 type="button"
                 onClick={publish}
                 disabled={pending || (live && !changed)}
+                aria-busy={pending}
                 className={`cta flex h-[58px] flex-1 items-center justify-between rounded-full px-6 text-[16px] font-semibold text-night-t1 ${live && !changed ? "bg-field-border" : "bg-ink shadow-cta"}`}
               >
-                {pending ? "Working…" : st.status === "withdrawn" ? "Publish again" : "Publish changes"} <span aria-hidden className="cta-arrow">→</span>
+                {pending ? "Publishing…" : st.status === "withdrawn" ? "Publish again" : "Publish changes"} <span aria-hidden className="cta-arrow">→</span>
               </button>
               {changed && (
                 <button type="button" onClick={discard} disabled={pending} className="link-hover flex-none text-[13px] font-semibold text-ink-2 underline underline-offset-4">
