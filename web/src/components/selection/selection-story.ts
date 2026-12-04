@@ -1,7 +1,7 @@
 "use client";
 
 import { firstName, type Role } from "@/lib/chains";
-import { assetPalette, stampFor, type SelEntry, type SelPerson } from "@/lib/selection";
+import { assetPalette, UNISON_STAMP, type SelEntry, type SelPerson } from "@/lib/selection";
 import { SAFE, SITE, STORY_H, STORY_W, fitName, wrapLines } from "@/lib/story";
 
 // Selection-Story (SHARE-07/09/10): Boards StorySelBands3, StorySelPoster3, StorySelFlyer3 in 3-facher Größe
@@ -142,7 +142,7 @@ export async function drawSelectionStory(d: SelStoryData): Promise<HTMLCanvasEle
     return x.measureText(t).width;
   };
   const title = d.title;
-  const stampText = col.white ? stampFor(d.id) : null;
+  const stampText = col.white ? UNISON_STAMP : null;
 
   if (d.format === "flyer") {
     x.fillStyle = PAPER;

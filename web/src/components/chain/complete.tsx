@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { inkOn } from "@/lib/color";
+import { useEffect, useState, useTransition } from "react";
 import { setApproval } from "@/app/(build)/chain/actions";
 import { startMix } from "@/app/(build)/mix/actions";
 import { AUTOMIX_ON } from "@/lib/mix/engine";
@@ -10,13 +11,13 @@ import { NameIt } from "./name-it";
 import { Record } from "@/components/selection/record";
 import { SelectionStoryDialog } from "@/components/selection/selection-story-dialog";
 import { firstName, type Chain, type Role } from "@/lib/chains";
-import { palette, selectionPath, selectionTitle, type SelPerson } from "@/lib/selection";
+import { palette, selectionPath, selectionTitle, type SelPerson, accentName } from "@/lib/selection";
 import { copyText } from "@/lib/copy";
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 
 const seenKey = (id: string) => `selectorz:done:${id}`;
-const noop = () => () => {};
+const firstSeen = new Map<string, boolean>();
 function readSeen(id: string) {
   try {
     return localStorage.getItem(seenKey(id)) === "1";
@@ -27,10 +28,13 @@ function readSeen(id: string) {
 
 // Abschluss (CHAIN-09, 14.7, Boards DeskChainComplete3 und ChainComplete3) mit gemeinsamer Freigabe (PUBLISH-01..03) und Story (SHARE-07)
 export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => void }) {
-  const now = useSyncExternalStore(noop, () => readSeen(c.id), () => null);
+  // Erst lesen, dann merken: sonst ist die Selection beim ersten Öffnen schon „gesehen“ und die Animation fällt aus
   const [seen, setSeen] = useState<boolean | null>(null);
-  if (seen === null && now !== null) setSeen(now);
   useEffect(() => {
+    // erster Wert je Seite merken (Effekte können doppelt laufen, z. B. im Strict Mode)
+    if (!firstSeen.has(c.id)) firstSeen.set(c.id, readSeen(c.id));
+    const was = firstSeen.get(c.id)!;
+    queueMicrotask(() => setSeen(was));
     try {
       localStorage.setItem(seenKey(c.id), "1");
     } catch {}
@@ -89,7 +93,7 @@ export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => vo
     const on = !!p?.approved;
     return (
       <span key={role} className={`box-border flex h-8 w-8 items-center justify-center rounded-full border-2 font-mono text-[9px] font-semibold ${i ? "-ml-2" : ""}`}
-        style={on ? { background: col[role], borderColor: "var(--avatar-ring)" } : { background: "var(--color-bg)", borderColor: col[role], borderStyle: "dashed" }}>
+        style={on ? { background: col[role], color: inkOn(col[role]), borderColor: "var(--avatar-ring)" } : { background: "var(--color-bg)", borderColor: col[role], borderStyle: "dashed" }}>
         {initials(p?.name ?? "")}
       </span>
     );
@@ -133,7 +137,7 @@ export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => vo
   // Wellenform der Automix-Karte: je Track ein Abschnitt in der Farbe der Person
   const bars = Array.from({ length: 46 }, (_, i) => {
     const e = c.entries[Math.min(c.entries.length - 1, Math.floor((i * c.entries.length) / 46))];
-    return { h: 8 + Math.round(25 * Math.abs(Math.cos(i * 0.2 + 0.5))), color: e?.role === "B" ? col.B : col.A, o: 0.55 + 0.45 * Math.abs(Math.cos(i * 0.2 + 0.5)) };
+    return { h: 8 + Math.round(25 * Math.abs(Math.cos(i * 0.2 + 0.5))), color: e?.role === "B" ? col.B : col.A, o: Math.round((0.55 + 0.45 * Math.abs(Math.cos(i * 0.2 + 0.5))) * 100) / 100 };
   });
 
   return (
@@ -143,9 +147,24 @@ export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => vo
         <div className="relative pb-[4%] [--disc-out:28%] md:[--disc-out:39%]">
           <Record id={c.id} title={title} people={people} tracks={c.entries.length} className="w-[84%] md:w-[73.5%]" />
         </div>
-        <span className="hidden max-w-[500px] text-[13px] leading-[1.45] text-ink-3 md:block">
-          A split, like a split EP: your profile photos side by side, made automatically. {c.target === 6 ? "Six tracks, three each." : `${c.entries.length} tracks.`}
-        </span>
+        {col.unison ? (
+          <div className="unison-note flex max-w-[500px] items-start gap-3.5 rounded-[14px] border border-line bg-surface px-[18px] py-4" data-testid="unison-note">
+            <span aria-hidden className="mt-[3px] flex flex-none">
+              <span className="h-[18px] w-[18px] rounded-full border-2 border-white" style={{ background: col.A }} />
+              <span className="-ml-1.5 h-[18px] w-[18px] rounded-full border-2 border-white" style={{ background: col.B }} />
+            </span>
+            <span className="flex flex-col gap-1">
+              <span className="text-[17px] font-extrabold tracking-[-0.02em]">You’re in unison.</span>
+              <span className="text-[14px] leading-[1.45] text-ink-2">
+                You both picked {accentName(col.shared!) ?? "the same colour"}. {firstName(people.find((p) => p.role === "A")?.name ?? "")} keeps the light tone, {firstName(people.find((p) => p.role === "B")?.name ?? "")} the dark one. Your cover and story come as a white label.
+              </span>
+            </span>
+          </div>
+        ) : (
+          <span className="hidden max-w-[500px] text-[13px] leading-[1.45] text-ink-3 md:block">
+            A split, like a split EP: your profile photos side by side, made automatically. {c.target === 6 ? "Six tracks, three each." : `${c.entries.length} tracks.`}
+          </span>
+        )}
         <div className="md:hidden">
           <NameIt c={c} colors={col} placeholder={selectionTitle({ title: "" }, nameA, nameB)} onChange={onChange} mobile />
         </div>
@@ -161,7 +180,7 @@ export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => vo
         </div>
 
         <div className="done-steps flex flex-col gap-[18px]">
-          <section className="mt-10 flex flex-col gap-4 rounded-[18px] bg-night-bg px-5 py-[22px] text-night-t1 shadow-[-8px_0_26px_rgba(140,147,255,0.4),8px_0_26px_rgba(240,83,42,0.35)] md:mt-1.5 md:rounded-[20px] md:p-[26px] md:shadow-[-10px_0_34px_rgba(140,147,255,0.45),10px_0_34px_rgba(240,83,42,0.4)]" aria-label="Automix">
+          <section className="mt-10 flex flex-col gap-4 rounded-[18px] bg-night-bg px-5 py-[22px] text-night-t1 shadow-[-8px_0_26px_var(--glow-a),8px_0_26px_var(--glow-b)] md:mt-1.5 md:rounded-[20px] md:p-[26px] md:shadow-[-10px_0_34px_var(--glow-a),10px_0_34px_var(--glow-b)]" style={{ "--glow-a": `${col.A}70`, "--glow-b": `${col.B}66` } as React.CSSProperties} aria-label="Automix">
             <span className="flex justify-between">
               <span className="label-mono text-night-t2">AUTOMIX</span>
               <span className="label-mono hidden text-night-t2 md:inline">{c.entries.length} TRACKS{AUTOMIX_ON ? "" : " · COMING SOON"}</span>

@@ -2,6 +2,7 @@
 // Automix 01 · Platten laden (Board „01 · Platten laden v2“), am Handy „Mix it on your laptop“
 // (Board „Press it: am Laptop weitermachen v2“), Fehler und Grenzfälle 01–04, 06, 07 (Board „Fehler und Grenzfälle v2“).
 import Link from "next/link";
+import { inkOn } from "@/lib/color";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { askTracks, emailMeLink, remindTracks } from "@/app/(build)/mix/actions";
 import { DotWave } from "@/components/mix/dot-wave";
@@ -106,7 +107,7 @@ export function Records({ chain, mix, email, site, onBuild, building = false, he
     return (
       <li key={e.position} className="flex gap-3.5" data-testid={`slot-${e.position}`} data-status={s.status}>
         <div aria-hidden className="flex w-9 flex-none flex-col items-center">
-          <span className="flex h-6 w-9 items-center justify-center rounded-full font-mono text-[11px] font-semibold text-ink" style={{ background: color }}>{String(e.position).padStart(2, "0")}</span>
+          <span className="flex h-6 w-9 items-center justify-center rounded-full font-mono text-[11px] font-semibold " style={{ background: color, color: inkOn(color) }}>{String(e.position).padStart(2, "0")}</span>
           <span className="w-0.5 flex-1" style={{ background: i === entries.length - 1 ? "transparent" : "var(--color-line)" }} />
         </div>
         <div className="min-w-0 flex-1 pb-3.5">
@@ -235,7 +236,7 @@ export function Records({ chain, mix, email, site, onBuild, building = false, he
           ))}
         </ol>
         <section className="mx-4 mt-2 flex items-center gap-3 rounded-[18px] bg-surface p-3.5 shadow-[0_1px_2px_rgba(17,17,17,0.06),0_16px_40px_rgba(17,17,17,0.07)]">
-          <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full font-mono text-[10px] font-semibold" style={{ background: colorOf(other.role) }}>{initials(other.name)}</span>
+          <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full font-mono text-[10px] font-semibold" style={{ background: colorOf(other.role), color: inkOn(colorOf(other.role)) }}>{initials(other.name)}</span>
           <span className="flex flex-1 flex-col gap-0.5">
             <span className="text-[15px] font-semibold">{o}’s tracks</span>
             <span className="text-[12px] text-ink-3">{mix.tracks_sent ? "Sent" : `0 of ${theirs.length}`} · {theirs.map((t) => t.title).join(", ")}</span>
@@ -273,7 +274,7 @@ export function Records({ chain, mix, email, site, onBuild, building = false, he
             {[me, other].map((p, k) => (
               <span key={p.role} className="contents">
                 {k === 1 && <span aria-hidden className="font-mono text-[13px] text-ink-3">×</span>}
-                <span className="flex h-9 min-w-0 max-w-full items-center gap-2 rounded-full pl-2 pr-3.5 text-[14px] font-semibold" style={{ background: colorOf(p.role) }}>
+                <span className="flex h-9 min-w-0 max-w-full items-center gap-2 rounded-full pl-2 pr-3.5 text-[14px] font-semibold" style={{ background: colorOf(p.role), color: inkOn(colorOf(p.role)) }}>
                   <span aria-hidden className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-ink font-mono text-[9px] font-semibold" style={{ color: colorOf(p.role) }}>{initials(p.name)}</span>
                   <span className="truncate whitespace-nowrap">{p.name}{p.me ? " · you" : ""}</span>
                 </span>
