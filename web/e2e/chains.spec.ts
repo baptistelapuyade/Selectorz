@@ -230,6 +230,9 @@ test("K7: Home zeigt den neuen Zug ohne Neuladen (PO-Feedback 25.11.)", async ({
   // Luma geht über den Knopf zurück nach Home (Next zeigt die aufbewahrte Seite): Zug muss da sein
   await page.getByRole("link", { name: "Go to my rounds" }).click();
   await expect(page.getByTestId("round-turn").filter({ hasText: "Come Back Home" })).toBeVisible();
+  // Runde mit eigenem Zug steht auch in „All rounds“ und ist per Suche zu finden (PO 4.12.)
+  await page.getByLabel("Search rounds").fill("Come Back");
+  await expect(page.getByTestId("round-row").filter({ hasText: "Come Back Home" })).toContainText("Your turn");
   await kofi.ctx.close();
 });
 
