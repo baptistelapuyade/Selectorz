@@ -1,7 +1,7 @@
 "use client";
 
 import { firstName, type Role } from "@/lib/chains";
-import { palette, stampFor, type SelEntry, type SelPerson } from "@/lib/selection";
+import { assetPalette, stampFor, type SelEntry, type SelPerson } from "@/lib/selection";
 import { SAFE, SITE, STORY_H, STORY_W, fitName, wrapLines } from "@/lib/story";
 
 // Selection-Story (SHARE-07/09/10): Boards StorySelBands3, StorySelPoster3, StorySelFlyer3 in 3-facher Größe
@@ -134,7 +134,7 @@ export async function drawSelectionStory(d: SelStoryData): Promise<HTMLCanvasEle
   c.width = STORY_W;
   c.height = STORY_H;
   const x = c.getContext("2d")!;
-  const col = palette(d.people);
+  const col = assetPalette(d.people);
   const name = (r: Role) => firstName(d.people.find((p) => p.role === r)?.name ?? "");
   const pair = `${name("A")} × ${name("B")}`;
   const measure = (t: string, size: number) => {

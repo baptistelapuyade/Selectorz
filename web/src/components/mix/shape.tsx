@@ -276,11 +276,11 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
                       <span className="w-[64px] text-center text-[17px] font-extrabold tabular-nums" data-testid={`gain-${i + 1}`}>{gainLabel(db)}</span>
                       <button type="button" aria-label={`Louder ${tr.title}`} disabled={db >= GAIN_MAX} onClick={() => void studio.setGain(i, db + 1)} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[18px] font-semibold disabled:opacity-40">+</button>
                     </div>
-                    <div className="flex min-h-[72px] flex-[1_1_280px] items-center gap-3 rounded-[6px] bg-bg px-4 py-3">
+                    <div className="flex min-h-[72px] flex-[1_1_280px] flex-wrap items-center gap-x-3 gap-y-2 rounded-[6px] bg-bg px-4 py-3">
                       <span className="w-[52px] font-mono text-[10px] tracking-[0.08em] text-ink-3">TEMPO</span>
                       <span className="text-[17px] font-extrabold tabular-nums">{s.analyses[i].bpm.toFixed(1)} BPM</span>
                       {s.detected[i] != null && (
-                        <span className="flex flex-col items-start gap-1">
+                        <span className="flex items-center gap-3">
                           <span className="flex h-[22px] items-center rounded-full border-[1.5px] border-ink px-2 font-mono text-[10px] tracking-[0.08em]" data-testid={`set-by-you-${i + 1}`}>SET BY YOU</span>
                           <button type="button" onClick={() => void studio.resetTrackBpm(i)} className="text-[13px] font-semibold underline underline-offset-[3px]" data-testid={`back-${i + 1}`}>Back to {s.detected[i]!.toFixed(1)}</button>
                         </span>
