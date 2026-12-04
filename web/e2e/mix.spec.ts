@@ -87,6 +87,19 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
 
   // Tempo von Hand korrigieren (wenn die Beats auseinanderlaufen)
   await page.getByTestId("bpm-1").click();
+  await page.getByTestId("tempo-fix").getByLabel("BPM").fill("126");
+  await page.getByRole("button", { name: "Set tempo" }).click();
+  await expect(page.getByTestId("bpm-1")).toHaveText("126.0BPM");
+  // Von Hand gesetzt ist sichtbar und lässt sich zurücknehmen
+  await expect(page.getByTestId("set-by-you-1")).toBeVisible();
+  const back = page.getByTestId("back-1");
+  await expect(back).toHaveText(/^Back to \d+\.\d$/);
+  const detected = (await back.textContent())!.replace("Back to ", "");
+  await back.click();
+  await expect(page.getByTestId("bpm-1")).toHaveText(`${detected}BPM`);
+  await expect(page.getByTestId("set-by-you-1")).toHaveCount(0);
+  // wie bisher auf 122 setzen für den Rest des Ablaufs
+  await page.getByTestId("bpm-1").click();
   await page.getByTestId("tempo-fix").getByLabel("BPM").fill("122");
   await page.getByRole("button", { name: "Set tempo" }).click();
   await expect(page.getByTestId("bpm-1")).toHaveText("122.0BPM");
@@ -135,6 +148,15 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(levels.getByTestId("tempo-fix")).toBeVisible();
   await levels.getByRole("button", { name: "Cancel" }).click();
   await expect(levels.getByTestId("tempo-fix")).toHaveCount(0);
+  // Tempo von Hand im Blend-Labor: „set by you“ und zurück zur erkannten BPM
+  await levels.getByRole("button", { name: "Fix tempo" }).nth(1).click();
+  await levels.getByTestId("tempo-fix").getByLabel("BPM").fill("125");
+  await levels.getByRole("button", { name: "Set tempo" }).click();
+  await expect(levels.getByTestId("set-by-you-2")).toBeVisible();
+  await expect(levels.getByTestId("level-sum-2")).toContainText("SET BY YOU");
+  await levels.getByTestId("back-2").click();
+  await expect(levels.getByTestId("set-by-you-2")).toHaveCount(0);
+  await expect(page.getByTestId("shape-busy")).toHaveCount(0, { timeout: 60000 });
   // Pegel je Track (−1 dB)
   const levelIn = page.getByTestId("levels").getByTestId("gain-2");
   const before = await levelIn.textContent();

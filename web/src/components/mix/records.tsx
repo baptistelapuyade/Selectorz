@@ -124,7 +124,14 @@ export function Records({ chain, mix, email, site, onBuild, building = false, he
                 <span className="flex items-center gap-3.5">
                   <span className="max-w-[260px] truncate text-[13px] text-ink-3">{fileLabel}</span>
                   <button type="button" onClick={() => setTempoFor(tempoFor === e.position ? null : e.position)} aria-expanded={tempoFor === e.position} aria-label={`Tempo ${a.bpm.toFixed(1)} BPM, fix it`} className="rounded-[4px] text-[22px] font-extrabold tracking-[-0.03em] underline decoration-field-border decoration-2 underline-offset-4 hover:decoration-ink" data-testid={`bpm-${e.position}`}>{a.bpm.toFixed(1)}<span className="ml-1 font-mono text-[10px] font-medium tracking-[0.08em]">BPM</span></button>
-                  <button type="button" onClick={() => setTempoFor(tempoFor === e.position ? null : e.position)} className="text-[13px] font-semibold underline underline-offset-[3px]">Fix tempo</button>
+                  {s.detectedBpm !== undefined ? (
+                    <>
+                      <span className="flex h-[22px] items-center rounded-full border-[1.5px] border-ink px-2 font-mono text-[10px] tracking-[0.08em]" data-testid={`set-by-you-${e.position}`}>SET BY YOU</span>
+                      <button type="button" onClick={() => { session.resetBpm(e.position); onTracksChanged(); }} className="text-[13px] font-semibold underline underline-offset-[3px]" data-testid={`back-${e.position}`}>Back to {s.detectedBpm.toFixed(1)}</button>
+                    </>
+                  ) : (
+                    <button type="button" onClick={() => setTempoFor(tempoFor === e.position ? null : e.position)} className="text-[13px] font-semibold underline underline-offset-[3px]">Fix tempo</button>
+                  )}
                   {gridOk(a) ? (
                     <span className="flex h-[26px] items-center gap-1.5 rounded-full bg-ink px-2.5 font-mono text-[10px] tracking-[0.08em] text-bg"><Check />GRID OK</span>
                   ) : (

@@ -18,6 +18,8 @@ export type StudioState = {
   timeline: Timeline | null;
   /** Analysen in Rezept-Reihenfolge (id = Position) */
   analyses: TrackAnalysis[];
+  /** Je Track: erkannte BPM, wenn der DJ das Tempo von Hand gesetzt hat (sonst null) */
+  detected: (number | null)[];
   /** Positionen in Rezept-Reihenfolge */
   positions: number[];
   /** Fortschritt beim Strecken: fertig / gesamt */
@@ -40,7 +42,7 @@ const LOOP_PAD_BARS = 8;
 
 class Studio {
   state: StudioState = {
-    phase: "idle", recipe: null, timeline: null, analyses: [], positions: [], stretched: 0, stretchTotal: 0, busy: false,
+    phase: "idle", recipe: null, timeline: null, analyses: [], detected: [], positions: [], stretched: 0, stretchTotal: 0, busy: false,
     playing: false, loop: null, version: 0, save: "idle", error: null,
   };
   /** Ausgangsrezept der Automatik („Reset to auto“) */
@@ -71,7 +73,8 @@ class Studio {
     const ids = ready.map(String);
     // Analysen tragen die Position als Id (Cache kann eine andere Id mitbringen)
     const analyses = ready.map((p) => ({ ...session.state.slots[p]!.analysis!, id: String(p) }));
-    this.set({ phase: "planning", error: null, positions: ready, analyses, version });
+    const detected = ready.map((p) => session.state.slots[p]!.detectedBpm ?? null);
+    this.set({ phase: "planning", error: null, positions: ready, analyses, detected, version });
     await nextPaint(); // Ladezustand erst zeichnen, dann rechnet die Engine (blockiert kurz)
     const E = await loadEngine();
     this.auto = E.plan(analyses);
@@ -231,10 +234,25 @@ class Studio {
     const cur = this.state.recipe;
     if (!cur || !(bpm >= 60 && bpm <= 200)) return;
     const position = this.state.positions[trackIndex];
-    void getSession(this.mixId, this.state.positions).setBpm(position, bpm);
+    const session = getSession(this.mixId, this.state.positions);
+    await session.setBpm(position, bpm);
+    await this.retempo(trackIndex, session.state.slots[position]?.detectedBpm ?? null, bpm);
+  }
+
+  /** „Back to detected“ */
+  async resetTrackBpm(trackIndex: number) {
+    const detected = this.state.detected[trackIndex];
+    if (detected === null || detected === undefined) return;
+    getSession(this.mixId, this.state.positions).resetBpm(this.state.positions[trackIndex]);
+    await this.retempo(trackIndex, null, detected);
+  }
+
+  private async retempo(trackIndex: number, detected: number | null, bpm: number) {
+    const cur = this.state.recipe;
+    if (!cur) return;
     const analyses = this.state.analyses.map((a, i) => (i === trackIndex ? withBpm(a, bpm) : a));
-    this.media.delete(String(position));
-    this.set({ analyses });
+    this.media.delete(String(this.state.positions[trackIndex]));
+    this.set({ analyses, detected: this.state.detected.map((d, i) => (i === trackIndex ? detected : d)) });
     await this.apply({ ...cur, tracks: cur.tracks.map((t, i) => (i === trackIndex ? { ...t, bpm } : t)) }, { save: true });
   }
 

@@ -248,7 +248,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
             {[x.from, x.to].map((i) => (
               <span key={i} className="flex items-center gap-2 font-mono text-[10px] tracking-[0.08em] text-ink" data-testid={`level-sum-${i + 1}`}>
                 <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: tracks[i].color }} />
-                {i === x.from ? "OUT" : "IN"} · {gainLabel(recipe.tracks[i].gainDb)} · {s.analyses[i].bpm.toFixed(1)} BPM
+                {i === x.from ? "OUT" : "IN"} · {gainLabel(recipe.tracks[i].gainDb)} · {s.analyses[i].bpm.toFixed(1)} BPM{s.detected[i] != null && " · SET BY YOU"}
               </span>
             ))}
           </span>
@@ -279,6 +279,12 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
                     <div className="flex min-h-[72px] flex-[1_1_280px] items-center gap-3 rounded-[6px] bg-bg px-4 py-3">
                       <span className="w-[52px] font-mono text-[10px] tracking-[0.08em] text-ink-3">TEMPO</span>
                       <span className="text-[17px] font-extrabold tabular-nums">{s.analyses[i].bpm.toFixed(1)} BPM</span>
+                      {s.detected[i] != null && (
+                        <span className="flex flex-col items-start gap-1">
+                          <span className="flex h-[22px] items-center rounded-full border-[1.5px] border-ink px-2 font-mono text-[10px] tracking-[0.08em]" data-testid={`set-by-you-${i + 1}`}>SET BY YOU</span>
+                          <button type="button" onClick={() => void studio.resetTrackBpm(i)} className="text-[13px] font-semibold underline underline-offset-[3px]" data-testid={`back-${i + 1}`}>Back to {s.detected[i]!.toFixed(1)}</button>
+                        </span>
+                      )}
                       <button type="button" onClick={() => setTempoOf(tempoOf === i ? null : i)} aria-expanded={tempoOf === i} className="ml-auto h-10 rounded-full border-[1.5px] border-ink bg-surface px-4 text-[14px] font-semibold">Fix tempo</button>
                     </div>
                   </div>
