@@ -16,6 +16,8 @@ export type Slot = {
   progress: number;
   peaks?: number[];
   analysis?: TrackAnalysis;
+  /** Von der Analyse erkannte BPM, solange der DJ das Tempo von Hand gesetzt hat */
+  detectedBpm?: number;
   error?: "unreadable" | "memory" | "browser";
 };
 export type Guess = { file: File; position: number | null };
@@ -91,14 +93,21 @@ class MixSession {
   async setBpm(position: number, bpm: number) {
     const slot = this.state.slots[position];
     if (!slot?.analysis || !slot.file || !(bpm >= 60 && bpm <= 200)) return;
-    const a = withBpm(slot.analysis, bpm);
-    this.patch(position, { analysis: a });
-    const E = await loadEngine();
-    void E.putCachedAnalysis(E.analysisKey(slot.file, "small"), a);
+    // Von Hand gesetzt gilt nur für diesen Mix und diese Datei, nicht im Cache (sichtbar als „set by you“)
+    const detected = slot.detectedBpm ?? slot.analysis.bpm;
+    const back = Math.abs(bpm - detected) < 0.005;
+    this.patch(position, { analysis: withBpm(slot.analysis, back ? detected : bpm), detectedBpm: back ? undefined : detected });
+  }
+
+  /** „Back to detected“ */
+  resetBpm(position: number) {
+    const slot = this.state.slots[position];
+    if (!slot?.analysis || slot.detectedBpm === undefined) return;
+    this.patch(position, { analysis: withBpm(slot.analysis, slot.detectedBpm), detectedBpm: undefined });
   }
 
   put(position: number, file: File) {
-    this.patch(position, { file, status: "reading", progress: 0, peaks: undefined, analysis: undefined, error: undefined });
+    this.patch(position, { file, status: "reading", progress: 0, peaks: undefined, analysis: undefined, detectedBpm: undefined, error: undefined });
     this.queue = this.queue.then(() => this.read(position, file)).catch(() => {});
   }
 
@@ -112,7 +121,8 @@ class MixSession {
       const mono = E.toMono(pcm);
       if (!still()) return;
       this.patch(position, { peaks: wavePeaks(mono), progress: 0.1 });
-      const key = E.analysisKey(file, "small");
+      // „|auto“: nur erkannte Werte; ältere Einträge konnten von Hand gesetzte BPM enthalten
+      const key = `${E.analysisKey(file, "small")}|auto`;
       const cached = await E.getCachedAnalysis(key);
       if (cached) {
         if (still()) this.patch(position, { analysis: cached, status: "ready", progress: 1 });

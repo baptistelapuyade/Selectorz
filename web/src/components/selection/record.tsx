@@ -1,12 +1,12 @@
 import { firstName, type Photo } from "@/lib/chains";
 import { photoUrl } from "@/lib/profile";
-import { palette, stampFor, type SelPerson } from "@/lib/selection";
+import { assetPalette, stampFor, type SelPerson } from "@/lib/selection";
 
 // Platte mit Hülle wie eine Split-EP (Boards DeskChainComplete3, ChainComplete3): links und rechts die Profilfotos
 // als Punktraster in der Personenfarbe auf Schwarz, Namen oben, Titel unten. Label der Platte in beiden Farben.
 // Gleiche Akzentfarbe: White label mit Stempel.
 export function Record({ id, title, people, tracks, className = "" }: { id: string; title: string; people: (SelPerson & { photo?: Photo })[]; tracks: number; className?: string }) {
-  const col = palette(people);
+  const col = assetPalette(people);
   const a = people.find((p) => p.role === "A");
   const b = people.find((p) => p.role === "B");
   const pair = `${firstName(a?.name ?? "")} × ${firstName(b?.name ?? "")}`;

@@ -57,3 +57,34 @@ describe("Mix-Session: Ablegen und Zuordnen", () => {
     expect(s.state.slots[1].file?.name).toBe("Ostkreuz Dub.wav");
   });
 });
+
+describe("Mix-Session: Tempo von Hand", () => {
+  const ana = { bpm: 125, bpmMedian: 125, grid: { t0: 0.1, period: 0.48, barCount: 40, residualMs: 1, inlierShare: 1, downbeatConfidence: 1 }, beats: [], downbeats: [], bars: [] };
+  it("merkt die erkannte BPM, zeigt sie zum Zurücksetzen und schreibt nichts in den Cache", async () => {
+    const s = getSession("m-bpm", [1, 2, 3]);
+    const file = f("Jackfruit.mp3");
+    s.put(1, file);
+    (s as unknown as { patch: (p: number, x: object) => void }).patch(1, { status: "ready", analysis: ana });
+    await s.setBpm(1, 124);
+    expect(s.state.slots[1].analysis?.bpm).toBe(124);
+    expect(s.state.slots[1].detectedBpm).toBe(125);
+    // zweites Setzen behält die ursprünglich erkannte BPM
+    await s.setBpm(1, 123.5);
+    expect(s.state.slots[1].detectedBpm).toBe(125);
+    s.resetBpm(1);
+    expect(s.state.slots[1].analysis?.bpm).toBe(125);
+    expect(s.state.slots[1].detectedBpm).toBeUndefined();
+    // die erkannte BPM von Hand eintippen zählt nicht als „set by you“
+    await s.setBpm(1, 124);
+    await s.setBpm(1, 125);
+    expect(s.state.slots[1].detectedBpm).toBeUndefined();
+  });
+  it("neue Datei im Slot vergisst das von Hand gesetzte Tempo", async () => {
+    const s = getSession("m-bpm2", [1, 2, 3]);
+    s.put(1, f("a.mp3"));
+    (s as unknown as { patch: (p: number, x: object) => void }).patch(1, { status: "ready", analysis: ana });
+    await s.setBpm(1, 124);
+    s.put(1, f("b.mp3"));
+    expect(s.state.slots[1].detectedBpm).toBeUndefined();
+  });
+});
