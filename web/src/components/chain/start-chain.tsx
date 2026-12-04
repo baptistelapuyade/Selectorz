@@ -3,7 +3,9 @@
 import { useState, useTransition } from "react";
 import { renewInvite, revokeInvite, startChain } from "@/app/(build)/chain/actions";
 import { track as log } from "@/components/analytics";
-import { inviteUrl, ROLE_COLOR, type PageTrack } from "@/lib/chains";
+import { inviteUrl, type PageTrack } from "@/lib/chains";
+import { inkOn } from "@/lib/color";
+import { chainColors } from "@/lib/selection";
 import { PROVIDER_LABEL } from "@/lib/profile";
 import { Bar, ChainHeader, Cta, InviteCard, PlayProvider, TrackPick, pickReady, type Pick } from "./ui";
 
@@ -18,7 +20,8 @@ export function rememberInvite(chain: string, token: string | null) {
 }
 
 // Kette starten (CHAIN-01): Track 1 wählen, dann Einladungslink (Board DeskChainStart3)
-export function StartChain({ name, page }: { name: string; page: PageTrack[] }) {
+export function StartChain({ name, page, color = null }: { name: string; page: PageTrack[]; color?: string | null }) {
+  const colors = chainColors([{ role: "A", color }]);
   const [pick, setPick] = useState<Pick>({ track: null, comment: "" });
   const [title, setTitle] = useState("");
   const [chain, setChain] = useState<string | null>(null);
@@ -60,14 +63,14 @@ export function StartChain({ name, page }: { name: string; page: PageTrack[] }) 
   return (
     <PlayProvider>
       <main className="flex flex-1 flex-col">
-        <ChainHeader a={name} b={null} right={`TRACK 1 OF 6`} />
+        <ChainHeader colors={colors} a={name} b={null} right={`TRACK 1 OF 6`} />
         <div className="mx-auto w-full max-w-[1440px] grid flex-1 gap-10 px-4 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,600px)] md:gap-[72px] md:px-20 md:py-12">
           <div className="flex flex-col gap-6">
             <span className="label-mono text-ink-3">START A CHAIN{title ? ` · ${title.toUpperCase()}` : ""}</span>
             <h1 className="text-[52px] font-extrabold leading-[0.88] tracking-[-0.06em] md:text-[84px]">Pick track 1.<br />Send the link.</h1>
             {chain && pick.track ? (
               <section className="flex items-center gap-3 rounded-[14px] border border-line bg-surface px-4 py-3.5" aria-label="Your track 1">
-                <span className="flex h-[26px] w-10 items-center justify-center rounded-full font-mono text-[11px] font-semibold" style={{ background: ROLE_COLOR.A }}>01</span>
+                <span className="flex h-[26px] w-10 items-center justify-center rounded-full font-mono text-[11px] font-semibold" style={{ background: colors.A, color: inkOn(colors.A) }}>01</span>
                 <span className="flex min-w-0 flex-col">
                   <span className="text-[22px] font-extrabold leading-tight tracking-[-0.035em] [overflow-wrap:anywhere]">{pick.track.title}</span>
                   <span className="text-[13px] text-ink-3">{[pick.track.artist, `found on ${PROVIDER_LABEL[pick.track.provider]}`].filter(Boolean).join(" · ")}</span>
@@ -91,11 +94,11 @@ export function StartChain({ name, page }: { name: string; page: PageTrack[] }) 
             {error && <p key={error} role="alert" className="shake text-[13px] text-error-text">{error}</p>}
           </div>
           <div className="flex flex-col gap-4 md:pt-[186px]">
-            <InviteCard url={token ? inviteUrl(origin, token) : null} onRenew={chain ? renew : undefined} onRevoke={chain ? revoke : undefined} busy={pending} pending={!chain} />
+            <InviteCard url={token ? inviteUrl(origin, token) : null} onRenew={chain ? renew : undefined} onRevoke={chain ? revoke : undefined} busy={pending} pending={!chain} colors={colors} />
           </div>
         </div>
         {chain ? (
-          <Bar note={<><span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: ROLE_COLOR.A }} />Track 1 is saved. Waiting for a DJ to join. The chain stays unlisted until you both decide to share it.</>}>
+          <Bar note={<><span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: colors.A }} />Track 1 is saved. Waiting for a DJ to join. The chain stays unlisted until you both decide to share it.</>}>
             <Cta href="/home">Done, go to my rounds</Cta>
           </Bar>
         ) : (

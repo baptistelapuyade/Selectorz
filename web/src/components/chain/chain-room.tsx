@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { addTrack, endChain, getChain, renewInvite, revokeInvite } from "@/app/(build)/chain/actions";
 import { track as log } from "@/components/analytics";
 import { ago, firstName, inviteUrl, urlKey, type Chain, type PageTrack, type Role } from "@/lib/chains";
+import { chainColors } from "@/lib/selection";
 import { Complete } from "./complete";
 import { Ended } from "./closed";
 import { Handoff } from "./handoff";
@@ -31,6 +32,7 @@ export function ChainRoom({ initial, page, handle = null, notify = true }: { ini
     for (const p of c.participants) n[p.role] = p.name;
     return n;
   }, [c.participants]);
+  const colors = useMemo(() => chainColors(c.participants), [c.participants]);
   const other: Role = c.my_role === "A" ? "B" : "A";
   const otherName = firstName(names[other] || "your partner");
   const taken = c.entries.map((e) => urlKey(e.url));
@@ -94,7 +96,7 @@ export function ChainRoom({ initial, page, handle = null, notify = true }: { ini
 
   const right = c.state === "active" ? `TRACK ${Math.min(next, c.target)} OF ${c.target}` : title.toUpperCase();
   const note = c.my_turn && last && last.role === other ? `${otherName}’s ${last.title} plays here or on the left. One player at a time.` : undefined;
-  const list = <ChainList title={title} entries={c.entries} target={c.target} names={names} mine={c.my_role} pick={c.my_turn ? next : null} note={note} />;
+  const list = <ChainList title={title} entries={c.entries} target={c.target} names={names} mine={c.my_role} pick={c.my_turn ? next : null} note={note} colors={colors} />;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const canEnd = c.state === "active" || c.state === "waiting_for_partner";
 
@@ -135,7 +137,7 @@ export function ChainRoom({ initial, page, handle = null, notify = true }: { ini
     return (
       <PlayProvider>
         <main className="flex flex-1 flex-col">
-          <ChainHeader a={names.A || "You"} b={names.B || null} right={title.toUpperCase()} />
+          <ChainHeader colors={colors} a={names.A || "You"} b={names.B || null} right={title.toUpperCase()} />
           <Handoff c={c} names={names} title={title} here={here} sent={sent} handle={handle} notify={notify} endButton={endButton} error={error} />
         </main>
       </PlayProvider>
@@ -147,9 +149,9 @@ export function ChainRoom({ initial, page, handle = null, notify = true }: { ini
         <h1 className="text-[52px] font-extrabold leading-[0.88] tracking-[-0.06em] md:text-[84px]">Waiting for track 2.</h1>
         <p className="text-[17px] text-ink-2">Track 1 is in. The first DJ who opens your link and answers gets the spot.</p>
         {c.invite_open || token ? (
-          <InviteCard url={token ? inviteUrl(origin, token) : null} onRenew={renew} onRevoke={revoke} busy={pending} />
+          <InviteCard url={token ? inviteUrl(origin, token) : null} onRenew={renew} onRevoke={revoke} busy={pending} colors={colors} />
         ) : (
-          <InviteCard url={null} onRenew={renew} onRevoke={revoke} busy={pending} title="Your link is off." />
+          <InviteCard url={null} onRenew={renew} onRevoke={revoke} busy={pending} title="Your link is off." colors={colors} />
         )}
         {endButton}
       </>
@@ -163,19 +165,19 @@ export function ChainRoom({ initial, page, handle = null, notify = true }: { ini
     return (
       <PlayProvider>
         <main className="flex flex-1 flex-col">
-          <ChainHeader a={names.A || "You"} b={names.B || null} right={c.public ? "PUBLIC" : "COMPLETE"} rightMobile={`${c.entries.length} OF ${c.target} · ${c.public ? "PUBLIC" : "COMPLETE"}`} />
+          <ChainHeader colors={colors} a={names.A || "You"} b={names.B || null} right={c.public ? "PUBLIC" : "COMPLETE"} rightMobile={`${c.entries.length} OF ${c.target} · ${c.public ? "PUBLIC" : "COMPLETE"}`} />
           <Complete c={c} onChange={setC} />
         </main>
       </PlayProvider>
     );
   } else {
-    return <Ended name={c.ended_by_me ? null : otherName} count={c.entries.length} target={c.target} entries={c.entries} />;
+    return <Ended name={c.ended_by_me ? null : otherName} count={c.entries.length} target={c.target} entries={c.entries} colors={colors} />;
   }
 
   return (
     <PlayProvider>
       <main className="flex flex-1 flex-col">
-        <ChainHeader a={names.A || "You"} b={names.B || null} right={right} mobileTitle={c.state === "active" && c.my_turn ? "Your turn" : undefined} />
+        <ChainHeader colors={colors} a={names.A || "You"} b={names.B || null} right={right} mobileTitle={c.state === "active" && c.my_turn ? "Your turn" : undefined} />
         <div className={`mx-auto w-full max-w-[1440px] grid flex-1 gap-10 px-4 md:grid-cols-[minmax(0,1fr)_minmax(0,560px)] ${c.state === "active" && c.my_turn ? "pb-8 pt-1" : "py-8"} md:gap-16 md:px-20 md:py-12`}>
           <div className="flex min-w-0 flex-col gap-5">
             {body}

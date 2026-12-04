@@ -8,12 +8,14 @@ import { useRef, useState, useTransition } from "react";
 import { joinChain, needsName } from "@/app/(build)/chain/actions";
 import { LiveSheet } from "@/components/build/live-sheet";
 import { track as log } from "@/components/analytics";
+import { chainColors } from "@/lib/selection";
 import { firstName, ROLE_COLOR, urlKey, type Entry, type Invite, type PageTrack } from "@/lib/chains";
 import { PROVIDER_LABEL, providerOf } from "@/lib/profile";
 import { Bar, ChainHeader, ChainList, Cta, LastPlayed, PlayButton, PlayFrame, PlayProvider, TrackPick, pickReady, type Pick } from "./ui";
 
 // Einladung annehmen (CHAIN-02..04): Track 1 hören, Track 2 wählen, erst dann einloggen
-export function JoinChain({ token, invite, page, loggedIn }: { token: string; invite: Invite | null; page: PageTrack[]; loggedIn: boolean }) {
+export function JoinChain({ token, invite, page, loggedIn, color = null }: { token: string; invite: Invite | null; page: PageTrack[]; loggedIn: boolean; color?: string | null }) {
+  const colors = chainColors([{ role: "A", color: invite?.creator_color ?? null }, { role: "B", color }]);
   const router = useRouter();
   const [pick, setPick] = useState<Pick>({ track: null, comment: "" });
   const request = useRef<string | null>(null);
@@ -53,7 +55,7 @@ export function JoinChain({ token, invite, page, loggedIn }: { token: string; in
   return (
     <PlayProvider>
       <main className="flex flex-1 flex-col">
-        <ChainHeader a={invite.creator_name} b={null} right={`TRACK 2 OF ${invite.target}`} />
+        <ChainHeader colors={colors} a={invite.creator_name} b={null} right={`TRACK 2 OF ${invite.target}`} />
         <div className="mx-auto w-full max-w-[1440px] grid flex-1 gap-10 px-4 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,560px)] md:gap-16 md:px-20 md:py-12">
           <div className="flex min-w-0 flex-col gap-5">
             <span className="label-mono text-ink-3">{host.toUpperCase()} INVITED YOU</span>
@@ -66,7 +68,7 @@ export function JoinChain({ token, invite, page, loggedIn }: { token: string; in
             {error && <p key={error} role="alert" className="shake text-[14px] text-error-text">{error}</p>}
           </div>
           <div className="hidden min-w-0 md:block">
-            <ChainList title={invite.title || `${host}’s chain`} entries={[first]} target={invite.target} names={{ A: invite.creator_name, B: "You" }} mine="B" pick={2} />
+            <ChainList title={invite.title || `${host}’s chain`} entries={[first]} target={invite.target} names={{ A: invite.creator_name, B: "You" }} mine="B" pick={2} colors={colors} />
           </div>
         </div>
         <Bar note={loggedIn ? "The first DJ who answers gets the spot." : "No account yet? We’ll send you a code to lock in your move."}>
@@ -140,7 +142,7 @@ const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((
 // Einladung, erster Blick (Board DeskInvite): wer lädt ein, Track 1 hören, wie es geht; dann Track 2 wählen
 function Intro({ invite, first, onGo }: { invite: Invite; first: Entry; onGo: () => void }) {
   const host = firstName(invite.creator_name);
-  const A = ROLE_COLOR.A;
+  const A = invite.creator_color ?? ROLE_COLOR.A;
   const steps = [
     { n: "01", title: `Listen to ${host}’s track`, text: "It plays right here, from the platform it lives on." },
     { n: "02", title: "Answer with yours", text: "Paste a link to the track you’d play next. Add a line if you like." },

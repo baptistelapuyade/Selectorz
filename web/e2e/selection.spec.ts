@@ -216,3 +216,27 @@ test("F4: Story später wiederfinden: Share-Menü auf der Selection-Seite und �
   await anon.close();
   await kofiCtx.close();
 });
+
+test("F5: Gleiche Farbe (Unison): Bedienung in zwei Tönen, Stempel UNISON und Hinweis beim Abschluss (PO 4.12.)", async ({ page, browser }, info) => {
+  test.setTimeout(120_000);
+  // beide mit Look „day“ ohne eigene Farbe → beide Lilac (#8C93FF)
+  const luma = await liveProfileUser(page, "Luma Reyes");
+  const kofiCtx = await browser.newContext(ctx(info));
+  const kofi = await liveProfileUser(await kofiCtx.newPage(), "Kofi Mensah");
+  const chain = await completedChain(luma.uid, kofi.uid);
+
+  await page.goto(`/chain/${chain}`);
+  await expect(page.getByRole("heading", { name: "Your selection is complete." }).filter({ visible: true })).toBeVisible({ timeout: 10_000 });
+  // Hinweis mit Farbname, Stempel auf dem Cover
+  await expect(page.getByTestId("unison-note")).toContainText("You’re in unison.");
+  await expect(page.getByTestId("unison-note")).toContainText("You both picked Lilac.");
+  await expect(page.getByTestId("cover-stamp")).toHaveText("UNISON");
+  // Die Bedienung bleibt farbig: Rollen A und B in zwei Tönen von Lilac, nicht Schwarz-Weiß
+  const tones = await page.getByTestId("unison-note").locator("span[aria-hidden] > span").evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+  expect(tones).toEqual(["rgb(173, 182, 254)", "rgb(95, 97, 200)"]);
+  // Zweiter Besuch: Stempel steht ohne Animation
+  await page.waitForTimeout(6500);
+  await page.reload();
+  await expect(page.getByTestId("cover-stamp")).toHaveCSS("animation-name", "none");
+  await kofiCtx.close();
+});

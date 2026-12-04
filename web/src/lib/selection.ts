@@ -37,6 +37,17 @@ export function palette(people: Pick<SelPerson, "role" | "color">[]) {
   return { white: false, unison: true, shared: a.toUpperCase(), A: t.A, B: t.B } as const;
 }
 
+/** Farben einer Kette aus den Teilnehmenden (Rolle + Akzent), wie überall: bei gleicher Farbe zwei Töne. */
+export type RoleColors = { A: string; B: string };
+export const chainColors = (people: { role: Role; color?: string | null }[]): RoleColors => {
+  const a = people.find((x) => x.role === "A")?.color ?? null, b = people.find((x) => x.role === "B")?.color ?? null;
+  // Unison nur, wenn beide wirklich dieselbe Farbe gewählt haben; fehlt eine Seite, nie mit der anderen verwechseln
+  if (a && b) { const p = palette([{ role: "A", color: a }, { role: "B", color: b }]); return { A: p.A, B: p.B }; }
+  const A = a ?? (b?.toUpperCase() === ROLE_COLOR.A ? ROLE_COLOR.B : ROLE_COLOR.A);
+  const B = b ?? (A.toUpperCase() === ROLE_COLOR.B ? ROLE_COLOR.A : ROLE_COLOR.B);
+  return { A, B };
+};
+
 /** Name der gemeinsamen Farbe („Lilac“) für den Unison-Hinweis */
 export const accentName = (hex: string) => [...ACCENTS.day, ...ACCENTS.night].find((x) => x.hex === hex.toUpperCase())?.name ?? null;
 

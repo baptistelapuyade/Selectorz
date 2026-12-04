@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accentName, assetPalette, palette, pickLabel, selectionTitle, stampFor, STAMPS } from "./selection";
+import { accentName, assetPalette, chainColors, palette, pickLabel, selectionTitle, stampFor, STAMPS } from "./selection";
 
 describe("Selection", () => {
   it("palette: Akzente der Personen, Rollenfarbe ohne Seite, White label bei gleicher Farbe", () => {
@@ -18,5 +18,15 @@ describe("Selection", () => {
     const n = { A: "Luma Reyes", B: "Kofi" };
     expect(pickLabel({ position: 1 }, n, "A")).toBe("Luma picked");
     expect(pickLabel({ position: 2 }, n, "B")).toBe("Kofi answered");
+  });
+});
+
+describe("Kettenfarben", () => {
+  it("Personenfarben, fehlende Seite Rollenfarbe, gleiche Farbe zwei Töne", () => {
+    expect(chainColors([{ role: "A", color: "#3FD0E0" }, { role: "B", color: "#FFB020" }])).toEqual({ A: "#3FD0E0", B: "#FFB020" });
+    expect(chainColors([{ role: "A", color: null }])).toEqual({ A: "#8C93FF", B: "#F0532A" });
+    expect(chainColors([{ role: "A", color: "#8C93FF" }, { role: "B", color: "#8C93FF" }])).toEqual({ A: "#ADB6FE", B: "#5F61C8" });
+    // Zweite Person fehlt noch und die eigene Farbe ist zufällig die Standardfarbe von B: kein Unison
+    expect(chainColors([{ role: "A", color: "#F0532A" }])).toEqual({ A: "#F0532A", B: "#8C93FF" });
   });
 });

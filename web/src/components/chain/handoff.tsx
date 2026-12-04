@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { setNotify } from "@/app/(build)/chain/actions";
-import { ago, firstName, ROLE_COLOR, type Chain, type Role } from "@/lib/chains";
+import { ago, firstName, type Chain, type Role } from "@/lib/chains";
+import { chainColors } from "@/lib/selection";
 import { copyText } from "@/lib/copy";
 import { ChainList, Cta, ShareChips } from "./ui";
 
@@ -40,7 +41,7 @@ export function Handoff({ c, names, title, here, sent, handle, notify, endButton
         <div className="flex min-w-0 flex-col">
           <section className="mx-4 mt-[18px] flex flex-col gap-3 rounded-[18px] bg-surface p-[18px] shadow-[0_1px_2px_rgba(17,17,17,0.06),0_16px_40px_rgba(17,17,17,0.07)] md:mx-0 md:mt-0 md:gap-4 md:rounded-[20px] md:p-7 md:shadow-[0_1px_2px_rgba(17,17,17,0.06),0_24px_60px_rgba(17,17,17,0.08)]">
             <span className="hidden items-center gap-2.5 md:flex">
-              <span aria-hidden className="ping h-2.5 w-2.5 rounded-full" style={{ background: ROLE_COLOR[other] }} />
+              <span aria-hidden className="ping h-2.5 w-2.5 rounded-full" style={{ background: chainColors(c.participants)[other] }} />
               <span className="label-mono text-ink-3">{NAME}’S TURN · TRACK {next}</span>
             </span>
             <span className="text-[22px] font-extrabold leading-none tracking-[-0.03em] md:text-[32px] md:leading-[0.94] md:tracking-[-0.04em]">
@@ -55,7 +56,7 @@ export function Handoff({ c, names, title, here, sent, handle, notify, endButton
       </div>
       {chain && (
         <div id="chain" className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-8 md:px-20">
-          <ChainList title={title} entries={c.entries} target={c.target} names={names} mine={c.my_role} pick={null} />
+          <ChainList title={title} entries={c.entries} target={c.target} names={names} mine={c.my_role} pick={null} colors={chainColors(c.participants)} />
         </div>
       )}
       <footer className="mt-8 border-t border-line bg-bg md:sticky md:bottom-0 md:z-10 md:mt-auto">
@@ -82,6 +83,7 @@ export function Handoff({ c, names, title, here, sent, handle, notify, endButton
 export function DotChain({ c, names, next, other, eyebrow, small }: {
   c: Chain; names: Record<Role, string>; next: number; other: Role; eyebrow?: string; small?: boolean;
 }) {
+  const colors = chainColors(c.participants);
   const w = small ? 3 : 5;
   const rows = small ? 8 : 9;
   const base = small ? 3 : 4;
@@ -98,12 +100,12 @@ export function DotChain({ c, names, next, other, eyebrow, small }: {
       const on = !gap && r >= rows - h;
       const played = slot < c.entries.length;
       const ping = !played && slot === next - 1 && r === rows - 1 && on;
-      const bg = !on ? "transparent" : played || ping ? ROLE_COLOR[played ? roleOf(slot) : other] : "var(--color-night-dot)";
+      const bg = !on ? "transparent" : played || ping ? colors[played ? roleOf(slot) : other] : "var(--color-night-dot)";
       cells.push(<span key={`${r}-${x}`} className={`aspect-square rounded-full ${ping ? "ping" : ""}`} style={{ background: bg }} />);
     }
   const legend = (["A", "B"] as Role[]).map((r) => (
     <span key={r} className="flex items-center gap-1.5 label-mono text-night-t2">
-      <span className="h-2 w-2 rounded-full" style={{ background: ROLE_COLOR[r] }} />
+      <span className="h-2 w-2 rounded-full" style={{ background: colors[r] }} />
       {r === c.my_role ? "YOU" : firstName(names[r] || "?").toUpperCase()}
     </span>
   ));

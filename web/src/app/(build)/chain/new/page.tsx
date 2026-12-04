@@ -11,7 +11,7 @@ async function Load() {
   await connection();
   const m = await me();
   if (!m) redirect("/login?next=/chain/new");
-  return <StartChain name={m.name || "You"} page={m.tracks} />;
+  return <StartChain name={m.name || "You"} page={m.tracks} color={m.color} />;
 }
 
 export default function NewChainPage() {
