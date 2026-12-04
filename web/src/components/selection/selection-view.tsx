@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { inkOn } from "@/lib/color";
 import { PlayButton, PlayFrame, PlayProvider } from "@/components/chain/ui";
 import { ReportLink } from "@/components/profile/report-sheet";
 import { firstName, type Role } from "@/lib/chains";
@@ -72,7 +73,7 @@ export function SelectionView({ s, me = null, openStory = false }: { s: Selectio
                     <span className="flex items-center gap-4">
                       <span className="flex w-24 flex-none flex-col gap-1">
                         <span className="flex h-[26px] w-10 items-center justify-center rounded-full font-mono text-[11px] font-semibold"
-                          style={col.white ? (e.role === "A" ? { background: "#111", color: "#fff" } : { boxShadow: "inset 0 0 0 1.5px #111" }) : { background: col[e.role] }}>
+                          style={col.white ? (e.role === "A" ? { background: "#111", color: "#fff" } : { boxShadow: "inset 0 0 0 1.5px #111" }) : { background: col[e.role], color: inkOn(col[e.role]) }}>
                           {String(e.position).padStart(2, "0")}
                         </span>
                         <span className="font-mono text-[10px] tracking-[0.08em] text-ink-3">{pickLabel(e, names, e.role).toUpperCase()}</span>
@@ -97,7 +98,7 @@ export function SelectionView({ s, me = null, openStory = false }: { s: Selectio
                   {[a, b].map((p) => (
                     <li key={p.role} className="flex items-center gap-4 rounded-[6px] border border-line bg-surface p-3.5">
                       <span className="flex h-12 w-12 flex-none items-center justify-center rounded-full font-mono text-[13px] font-semibold"
-                        style={{ background: col[p.role], boxShadow: col.white ? "inset 0 0 0 1.5px #111" : undefined }}>{initials(p.name)}</span>
+                        style={{ background: col[p.role], color: inkOn(col[p.role]), boxShadow: col.white ? "inset 0 0 0 1.5px #111" : undefined }}>{initials(p.name)}</span>
                       <span className="flex min-w-0 flex-col">
                         <span className="text-[18px] font-semibold">{p.name}</span>
                         {p.handle ? (

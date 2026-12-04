@@ -1,6 +1,7 @@
 "use client";
 // K1 · Die andere Person wird nach ihren Tracks gefragt (Board „K1 · Kofi wird gefragt v2“), Handy zuerst.
 import Link from "next/link";
+import { inkOn } from "@/lib/color";
 import { useState, useTransition } from "react";
 import { markTracksSent, swapMixer } from "@/app/(build)/mix/actions";
 import { firstName, type Chain } from "@/lib/chains";
@@ -37,7 +38,7 @@ export function KofiAsk({ chain, mix }: { chain: Chain; mix: MixView }) {
       <div className="mx-4 mt-1 flex flex-col gap-3.5 rounded-[14px] bg-ink px-4 py-[18px] text-bg">
         {/* Lange Namen: Pill bleibt einzeilig und kürzt; die Zeile rechts rutscht bei Bedarf darunter statt anzustoßen */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <span className="flex h-[30px] min-w-0 max-w-full items-center gap-2 rounded-full pl-1 pr-3 text-[13px] font-semibold text-ink" style={{ background: col[mixer.role] }}>
+          <span className="flex h-[30px] min-w-0 max-w-full items-center gap-2 rounded-full pl-1 pr-3 text-[13px] font-semibold" style={{ background: col[mixer.role], color: inkOn(col[mixer.role]) }}>
             <span aria-hidden className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-ink font-mono text-[9px] font-semibold" style={{ color: col[mixer.role] }}>{initials(mixer.name)}</span>
             <span className="truncate whitespace-nowrap">{mixer.name}</span>
           </span>
@@ -57,7 +58,7 @@ export function KofiAsk({ chain, mix }: { chain: Chain; mix: MixView }) {
             <ol className="flex flex-col gap-1.5">
               {mine.map((e) => (
                 <li key={e.position} className="flex h-14 items-center gap-3 rounded-[6px] border border-line bg-surface px-3">
-                  <span aria-hidden className="flex h-6 w-9 flex-none items-center justify-center rounded-full font-mono text-[11px] font-semibold" style={{ background: col[me.role] }}>{String(e.position).padStart(2, "0")}</span>
+                  <span aria-hidden className="flex h-6 w-9 flex-none items-center justify-center rounded-full font-mono text-[11px] font-semibold" style={{ background: col[me.role], color: inkOn(col[me.role]) }}>{String(e.position).padStart(2, "0")}</span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate text-[17px] font-extrabold leading-none tracking-[-0.02em]">{e.title}</span>
                     <span className="truncate text-[12px] text-ink-3">{e.artist}</span>

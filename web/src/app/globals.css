@@ -113,6 +113,30 @@ body {
 [aria-busy="true"] { cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .busy-dot, .cta[aria-busy="true"]::after { animation: none; opacity: 1; } }
 
+/* Unison (Board UnisonReveal2): Stempel landet einmal beim ersten Öffnen, nachdem die Platte herausgeglitten ist */
+@keyframes unison-stamp {
+  0% { opacity: 0; transform: translate(-30px, -60px) scale(2.4) rotate(-22deg); filter: blur(2px); }
+  55% { opacity: 1; transform: translate(0, 0) scale(0.92) rotate(-6deg); filter: blur(0); }
+  70% { transform: scale(1.05) rotate(-8.5deg); }
+  85% { transform: scale(0.99) rotate(-7.8deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-8deg); }
+}
+@keyframes unison-ink { 0% { opacity: 0; transform: rotate(-8deg) scale(0.4); } 25% { opacity: 1; } 100% { opacity: 0; transform: rotate(-8deg) scale(1.5); } }
+@keyframes unison-thud { 0% { transform: translate(0, 0); } 30% { transform: translate(1px, 3px) rotate(0.25deg); } 60% { transform: translate(-1px, -1px); } 100% { transform: translate(0, 0); } }
+@keyframes unison-note { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes unison-fade { from { opacity: 0; } to { opacity: 1; } }
+.unison-stamp { transform-origin: 60% 50%; }
+.unison-ink { opacity: 0; pointer-events: none; background: radial-gradient(closest-side, rgba(17, 17, 17, 0.22), rgba(17, 17, 17, 0)); }
+.done .unison-stamp { animation: unison-stamp 720ms cubic-bezier(0.2, 0, 0, 1) 4.6s both; }
+.done .unison-ink { animation: unison-ink 620ms ease-out 4.99s both; }
+.done .unison-thud { animation: unison-thud 260ms ease-out 4.99s both; }
+.done .unison-note { animation: unison-note 420ms cubic-bezier(0.2, 0, 0, 1) 5.4s both; }
+.done.done-seen .unison-stamp, .done.done-seen .unison-ink, .done.done-seen .unison-thud, .done.done-seen .unison-note { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .done .unison-stamp, .done .unison-note { animation: unison-fade 300ms ease-out 0.4s both !important; }
+  .done .unison-ink, .done .unison-thud { animation: none !important; }
+}
+
 /* Bühne: Glow atmet langsam */
 @keyframes glow-breathe { 0%, 100% { box-shadow: var(--glow, 0 0 0 transparent); } 50% { box-shadow: var(--glow-strong, 0 0 0 transparent); } }
 .cta-stage { animation: glow-breathe 3.2s var(--ease-in-out) infinite; }
