@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PlayButton, PlayFrame, PlayProvider } from "@/components/chain/ui";
-import { ago, firstName, groupOf, ROLE_COLOR, roundTitle, statusLine, type Role, type Round } from "@/lib/chains";
+import { chainColors } from "@/lib/selection";
+import { ago, firstName, groupOf, roundTitle, statusLine, type Role, type Round } from "@/lib/chains";
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 const other = (r: Round): Role => (r.my_role === "A" ? "B" : "A");
-const otherColor = (r: Round) => r.other?.color ?? ROLE_COLOR[other(r)];
-const roleColor = (r: Round, role: Role) => (role === r.my_role ? r.my_color ?? ROLE_COLOR[role] : otherColor(r));
+// gleiche Farbe → zwei Töne, wie in Kette und Abschluss
+const colorsOf = (r: Round) => chainColors([{ role: r.my_role, color: r.my_color }, { role: other(r), color: r.other?.color ?? null }]);
+const otherColor = (r: Round) => colorsOf(r)[other(r)];
+const roleColor = (r: Round, role: Role) => colorsOf(r)[role];
 const short = (iso: string) => {
   const h = (Date.now() - new Date(iso).getTime()) / 36e5;
   if (h < 1) return "NOW";

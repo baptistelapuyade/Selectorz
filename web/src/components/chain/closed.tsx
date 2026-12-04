@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { firstName, ROLE_COLOR, type Entry, type Invite, type Role } from "@/lib/chains";
+import { chainColors, type RoleColors } from "@/lib/selection";
 import { Cta, PlayButton, PlayFrame, PlayProvider } from "./ui";
 
 // Fehlerseiten der Ketten (Boards DeskErrTaken3/ErrTaken2, DeskErrRevoked, DeskErrEnded)
@@ -38,7 +39,7 @@ const H1 = ({ children, size = "md:text-[96px]" }: { children: React.ReactNode; 
 const Text = ({ children }: { children: React.ReactNode }) => <p className="max-w-[560px] text-[15px] leading-[1.45] text-ink-2 md:text-[19px]">{children}</p>;
 
 // Runde beendet: im Raum (beide) und über eine alte Einladung
-export function Ended({ name, count, target, entries }: { name: string | null; count: number; target: number; entries: { role: Role }[] }) {
+export function Ended({ name, count, target, entries, colors = ROLE_COLOR }: { name: string | null; count: number; target: number; entries: { role: Role }[]; colors?: RoleColors }) {
   const kept = count === 1 ? "The track you picked stays here." : `The ${WORDS[count] ?? count} you picked together stay here for both of you.`;
   return (
     <Shell label={`ENDED AT ${count} OF ${target}`} footer={<><Link href="/home" className={ghost}>Back to your rounds</Link><Cta href="/chain/new">Start a new chain</Cta></>}>
@@ -50,7 +51,7 @@ export function Ended({ name, count, target, entries }: { name: string | null; c
       <div aria-hidden>
         <span className="grid h-[180px] items-end gap-2 md:h-[300px] md:gap-2.5" style={{ gridTemplateColumns: `repeat(${target}, minmax(0, 1fr))` }}>
           {Array.from({ length: target }, (_, i) => (
-            <span key={i} className="rounded-[12px]" style={{ height: `${40 + (50 * i) / Math.max(1, target - 1)}%`, background: entries[i] ? ROLE_COLOR[entries[i].role] : "var(--color-line)" }} />
+            <span key={i} className="rounded-[12px]" style={{ height: `${40 + (50 * i) / Math.max(1, target - 1)}%`, background: entries[i] ? colors[entries[i].role] : "var(--color-line)" }} />
           ))}
         </span>
         <span className="label-mono mt-3.5 flex justify-between text-ink-3">
@@ -90,6 +91,7 @@ export function Revoked({ invite, token }: { invite: Invite; token: string }) {
 
 // Einladung schon vergeben: zwei DJs spielen, eigene Kette starten
 export function Taken({ invite }: { invite: Invite }) {
+  const takenColors = chainColors([{ role: "A", color: invite.creator_color }, { role: "B", color: invite.partner_color }]);
   const host = firstName(invite.creator_name);
   const partner = invite.partner_name || "someone";
   const page = invite.creator_handle ? `/${invite.creator_handle}` : null;
@@ -110,8 +112,8 @@ export function Taken({ invite }: { invite: Invite }) {
         <div className="flex flex-col gap-4 md:gap-5">
           <Eyebrow>INVITE ALREADY TAKEN</Eyebrow>
           <span className="flex gap-2 md:gap-2.5" aria-hidden>
-            {tile(invite.creator_name, invite.creator_color ?? ROLE_COLOR.A)}
-            {tile(invite.partner_name || "?", invite.partner_color ?? ROLE_COLOR.B)}
+            {tile(invite.creator_name, takenColors.A)}
+            {tile(invite.partner_name || "?", takenColors.B)}
           </span>
           <H1 size="md:text-[88px]">Someone got here first.</H1>
           <Text>{host} and {partner} are already playing. Each round is for two DJs. But you can start your own, right now.</Text>

@@ -5,12 +5,14 @@ import { createContext, useContext, useLayoutEffect, useState, useSyncExternalSt
 import { TrackInput, WorksWith } from "@/components/build/track-input";
 import { track as log } from "@/components/analytics";
 import { firstName, ROLE_COLOR, urlKey as urlKeyOf, type Entry, type PageTrack, type Role } from "@/lib/chains";
+import type { RoleColors } from "@/lib/selection";
+import { inkOn } from "@/lib/color";
 import type { DraftTrack } from "@/lib/build/draft";
 import { embedSrc, providerOf, PROVIDER_LABEL } from "@/lib/profile";
 import { copyText } from "@/lib/copy";
 
 // Kopf der Kettenseiten (Boards DeskChain*3): Logo, „A × B“ mit Personenfarben, rechts der Stand
-export function ChainHeader({ a, b, right, rightMobile, mobileTitle }: { a: string; b: string | null; right: string; rightMobile?: string; mobileTitle?: string }) {
+export function ChainHeader({ a, b, right, rightMobile, mobileTitle, colors = ROLE_COLOR }: { a: string; b: string | null; right: string; rightMobile?: string; mobileTitle?: string; colors?: RoleColors }) {
   return (
     <header className="border-b border-line">
       <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center gap-4 px-4 md:h-[72px] md:px-10">
@@ -22,9 +24,9 @@ export function ChainHeader({ a, b, right, rightMobile, mobileTitle }: { a: stri
       )}
       <Link href="/home" className={`text-[18px] font-extrabold tracking-[-0.03em] md:block md:text-[26px] md:tracking-[-0.045em] ${mobileTitle ? "hidden" : ""}`}>Selectorz</Link>
       <span className="label-mono mx-auto hidden items-center gap-2 text-ink-2 sm:flex" aria-hidden>
-        <span className="h-2 w-2 rounded-full" style={{ background: ROLE_COLOR.A }} />
+        <span className="h-2 w-2 rounded-full" style={{ background: colors.A }} />
         {firstName(a).toUpperCase()} × {b ? firstName(b).toUpperCase() : "?"}
-        <span className="h-2 w-2 rounded-full" style={{ background: ROLE_COLOR.B }} />
+        <span className="h-2 w-2 rounded-full" style={{ background: colors.B }} />
       </span>
       <span className="label-mono ml-auto text-ink-3 sm:ml-0">{rightMobile ? <><span className="sm:hidden">{rightMobile}</span><span className="hidden sm:inline">{right}</span></> : right}</span>
       </div>
@@ -60,7 +62,7 @@ export const Num = ({ n, role, open, color }: { n: number; role?: Role; open?: b
   return (
     <span
       className={`flex h-[26px] w-10 flex-none items-center justify-center rounded-full font-mono text-[11px] font-semibold ${open ? "border border-dashed" : role ? "text-ink" : "border border-night-line text-night-t3"}`}
-      style={c ? (open ? { borderColor: c, color: c } : { background: c }) : undefined}
+      style={c ? (open ? { borderColor: c, color: c } : { background: c, color: inkOn(c) }) : undefined}
     >
       {String(n).padStart(2, "0")}
     </span>
@@ -169,11 +171,11 @@ export function ChainList({ title, entries, target, names, mine, pick, colors, n
           const you = pos === pick;
           return (
             <li key={pos} className="flex items-center gap-3 border-t border-night-line py-3.5">
-              <Num n={pos} role={you ? r : undefined} open={you} />
-              <span className={`flex-1 ${you ? "text-[17px] font-semibold" : "text-[15px] text-night-t3"}`} style={you ? { color: ROLE_COLOR[r] } : undefined}>
+              <Num n={pos} role={you ? r : undefined} open={you} color={(colors ?? ROLE_COLOR)[r]} />
+              <span className={`flex-1 ${you ? "text-[17px] font-semibold" : "text-[15px] text-night-t3"}`} style={you ? { color: (colors ?? ROLE_COLOR)[r] } : undefined}>
                 {you ? "You pick this one" : names[r] ? `${firstName(names[r])}’s pick` : r === mine ? "Your pick" : "Your guest’s pick"}
               </span>
-              {you && <span aria-hidden className="ping mr-3 h-2.5 w-2.5 rounded-full" style={{ background: ROLE_COLOR[r], boxShadow: `0 0 0 5px ${ROLE_COLOR[r]}44` }} />}
+              {you && <span aria-hidden className="ping mr-3 h-2.5 w-2.5 rounded-full" style={{ background: (colors ?? ROLE_COLOR)[r], boxShadow: `0 0 0 5px ${(colors ?? ROLE_COLOR)[r]}44` }} />}
             </li>
           );
         })}
@@ -184,11 +186,11 @@ export function ChainList({ title, entries, target, names, mine, pick, colors, n
 }
 
 // Fortschritt in sechs Balken (Board „Invite“): Personenfarben für gespielte Plätze
-export function Progress({ entries, target }: { entries: { role: Role }[]; target: number }) {
+export function Progress({ entries, target, colors = ROLE_COLOR }: { entries: { role: Role }[]; target: number; colors?: RoleColors }) {
   return (
     <span className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${target}, minmax(0,1fr))` }} aria-hidden>
       {Array.from({ length: target }, (_, i) => (
-        <span key={i} className="h-2 rounded-full" style={{ background: entries[i] ? ROLE_COLOR[entries[i].role] : "#D6D6D1" }} />
+        <span key={i} className="h-2 rounded-full" style={{ background: entries[i] ? colors[entries[i].role] : "#D6D6D1" }} />
       ))}
     </span>
   );
@@ -233,8 +235,8 @@ export function ShareChips({ url, text, disabled, grid }: { url: string | null; 
 
 // Einladungslink (Board DeskChainStart3): weiße Karte, Link kopieren, teilen, Fortschritt; ersetzen, abschalten.
 // pending: Track 1 ist noch nicht gespeichert, die Karte zeigt schon, was kommt.
-export function InviteCard({ url, onRenew, onRevoke, busy, title = "Who plays track 2?", pending, entries = [{ role: "A" }] }: {
-  url: string | null; onRenew?: () => void; onRevoke?: () => void; busy: boolean; title?: string; pending?: boolean; entries?: { role: Role }[];
+export function InviteCard({ url, onRenew, onRevoke, busy, title = "Who plays track 2?", pending, entries = [{ role: "A" }], colors = ROLE_COLOR }: {
+  url: string | null; onRenew?: () => void; onRevoke?: () => void; busy: boolean; title?: string; pending?: boolean; entries?: { role: Role }[]; colors?: RoleColors;
 }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -280,7 +282,7 @@ export function InviteCard({ url, onRenew, onRevoke, busy, title = "Who plays tr
             const done = !(pending && !url) && entries[i];
             const next = i === (pending && !url ? 0 : entries.length);
             const role: Role = i % 2 ? "B" : "A";
-            return <span key={i} className={`h-2 rounded-full ${next ? "ping" : ""}`} style={{ background: done ? ROLE_COLOR[done.role] : next ? ROLE_COLOR[role] : "rgba(17,17,17,0.18)" }} />;
+            return <span key={i} className={`h-2 rounded-full ${next ? "ping" : ""}`} style={{ background: done ? colors[done.role] : next ? colors[role] : "rgba(17,17,17,0.18)" }} />;
           })}
         </span>
       </span>

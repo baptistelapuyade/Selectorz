@@ -18,7 +18,7 @@ async function Load({ params }: Props) {
   const inv = (Array.isArray(data) ? data[0] : null) as Invite | null;
   if (inv?.is_participant) redirect(`/chain/${inv.chain_id}`);
   const m = await me();
-  return <JoinChain token={token} invite={inv} page={m?.tracks ?? []} loggedIn={!!m} />;
+  return <JoinChain token={token} invite={inv} page={m?.tracks ?? []} loggedIn={!!m} color={m?.color ?? null} />;
 }
 
 export default function InvitePage(props: Props) {
