@@ -22,6 +22,8 @@ export type EditState = {
   status: "draft" | "published" | "withdrawn" | "suspended";
   published_at: string | null;
   changed: boolean;
+  /** Akzentfarbe der veröffentlichten Seite (Runden nutzen sie), null solange nicht veröffentlicht */
+  published_accent?: string | null;
   draft: EditDraft;
 };
 

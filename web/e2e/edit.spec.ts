@@ -55,6 +55,10 @@ test("E1: Name ändern bleibt im Entwurf, „Publish changes“ bringt ihn auf d
   await editBasics(page);
   await page.getByLabel("DJ name").fill("Luma Edited");
   await page.getByLabel(/About you/).fill("Sundays, slow and warm.");
+  // Andere Farbe: Hinweis, dass Runden sie erst nach dem Veröffentlichen nutzen (Board M2Basics_v3)
+  await expect(page.getByTestId("accent-unpublished")).toHaveCount(0);
+  await page.getByRole("radiogroup", { name: "Accent colour" }).getByRole("radio", { checked: false }).first().click();
+  await expect(page.getByTestId("accent-unpublished")).toHaveText("Your rounds use this colour after you publish.");
   await done(page);
   await saved(page);
 
@@ -69,6 +73,9 @@ test("E1: Name ändern bleibt im Entwurf, „Publish changes“ bringt ihn auf d
   await pub.reload();
   await expect(pub.getByRole("heading", { level: 1, name: "Luma Edited" })).toBeVisible();
   await expect(pub.getByText("Sundays, slow and warm.")).toBeVisible();
+  // Nach dem Veröffentlichen ist die Farbe live: kein Hinweis mehr
+  await editBasics(page);
+  await expect(page.getByTestId("accent-unpublished")).toHaveCount(0);
 });
 
 test("E2: Section hinzufügen, nach oben schieben, andere ausblenden, veröffentlichen", async ({ page, context }) => {

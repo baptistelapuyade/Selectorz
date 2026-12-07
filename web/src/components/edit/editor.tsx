@@ -341,7 +341,7 @@ export function Editor({ initial, initialGigs = [] }: { initial: EditState; init
         </Preview>
       </main>
 
-      {open?.kind === "basics" && <BasicsPanel d={d} handle={st.handle} set={set} onPhoto={() => setOpen({ kind: "photo" })} onClose={() => setOpen(null)} />}
+      {open?.kind === "basics" && <BasicsPanel d={d} handle={st.handle} publishedAccent={st.published_accent ?? null} set={set} onPhoto={() => setOpen({ kind: "photo" })} onClose={() => setOpen(null)} />}
       {open?.kind === "photo" && (
         <PhotoDialog look={d.look} tint={t.htBg} dots={t.htDot} start={d.photo_style} onUse={usePhoto} onClose={() => setOpen(null)} />
       )}
