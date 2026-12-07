@@ -127,6 +127,10 @@ describe('phaseScan', () => {
     const r = phaseScan(pcm, sr, { t0: 0.5 + 0.04, period: p });
     expect(Math.abs(r.shift + 0.04)).toBeLessThan(0.003);
   });
+  it('zu kurz für ein Urteil (unter vier Abschnitten): eindeutig', () => {
+    const pcm = track((k) => (k % 2 ? 2 : 0)).subarray(0, Math.round(sr * (0.5 + 3 * seg)));
+    expect(phaseScan(pcm, sr, { t0: 0.53, period: p }).ambiguity).toBe(0);
+  });
   it('Bass zwischen den Kicks, mal stärker, mal schwächer: Abschnitte springen, unsicher', () => {
     const r = phaseScan(track((k) => (k % 2 ? 2 : 0)), sr, { t0: 0.53, period: p });
     expect(r.ambiguity).toBeGreaterThanOrEqual(0.5);

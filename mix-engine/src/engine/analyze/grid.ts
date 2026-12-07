@@ -158,7 +158,7 @@ function bandOnsets(pcm: Float32Array, sampleRate: number, hop: number, kind: 'l
  * Die Lage ist die, an der tiefe Einsätze (< 150 Hz) und der Klick (über 2 kHz) zusammen am stärksten
  * sind: so gewinnt die Kick und nicht ein Basston kurz danach (Fabe Ger: Bass +77 ms, Kick −17 ms).
  * ambiguity: Anteil der 16-Takt-Abschnitte, deren eigene beste Lage mehr als 8 ms von der Lage
- * über den ganzen Track abweicht. Grundlage für den Hinweis „Check by ear“.
+ * über den ganzen Track abweicht (erst ab vier Abschnitten, sonst 0). Grundlage für „Check by ear“.
  */
 /** Ab diesem Verhältnis (stärkste Lage / Median) gilt der Klick als vorhanden. */
 const CLICK_CONTRAST = 1.5;
@@ -205,7 +205,8 @@ export function phaseScan(pcm: Float32Array, sampleRate: number, grid: Pick<Beat
     n++;
     if (Math.abs(r.best - all.best) / fps > 0.008) off++;
   }
-  return { shift: all.best / fps, ambiguity: n ? off / n : 0 };
+  // Unter vier Abschnitten (gut zwei Minuten) lässt sich nichts Verlässliches sagen
+  return { shift: all.best / fps, ambiguity: n >= 4 ? off / n : 0 };
 }
 
 export function barTime(grid: Pick<BeatGrid, 't0' | 'period'>, bar: number): number {
