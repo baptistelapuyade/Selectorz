@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // Reine Engine-Funktionen direkt aus dem Quelltext (kein Audio, keine Worker)
-import { editTransition } from "../../../../mix-engine/src/engine/plan/edit";
+import { editTransition, validateRecipe } from "../../../../mix-engine/src/engine/plan/edit";
 import { plan, type PlanTrack } from "../../../../mix-engine/src/engine/plan/plan";
 import { resolveTimeline } from "../../../../mix-engine/src/engine/plan/timeline";
 import {
@@ -200,5 +200,14 @@ describe("Nudge (Raster in ms)", () => {
     // Gleiche Mix-Zeit, Quelle 20 ms früher = Track klingt 20 ms später
     expect((t1.tracks[1].sourceStart - t2.tracks[1].sourceStart) * 1000).toBeCloseTo(20, 1);
     expect(t2.tracks[1].mixStart).toBeCloseTo(t1.tracks[1].mixStart, 6);
+  });
+  it("Track beginnt mit der Kick (t0 ≈ 0): Nudge nach später bleibt gültig", () => {
+    const b = track("b", 128); b.grid = { ...b.grid, t0: 0.002 };
+    const two = [track("a", 128), b];
+    const r = plan(two);
+    const r2 = { ...r, transitions: r.transitions.map((t) => ({ ...t, inBar: 0 })), tracks: r.tracks.map((t, i) => (i === 1 ? { ...t, gridShiftBeats: withNudge(0, p, 20) } : t)) };
+    expect(validateRecipe(r2, two)).toBeNull();
+    const tl = resolveTimeline(r2, two);
+    expect(tl.tracks[1].sourceStart).toBe(0);
   });
 });

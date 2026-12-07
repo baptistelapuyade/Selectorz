@@ -305,15 +305,15 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
                     </div>
                     <div className={`flex min-h-[72px] flex-[1_1_280px] flex-wrap items-center gap-x-3 gap-y-2 rounded-[6px] bg-bg px-4 py-3 ${unsure.includes(i) ? "shadow-[inset_0_0_0_1.5px_var(--color-error-border)]" : ""}`} data-testid={`grid-${i + 1}`}>
                       <span className="w-[52px] font-mono text-[10px] tracking-[0.08em] text-ink-3">GRID</span>
-                      <button type="button" aria-label={`Nudge ${tr.title} earlier`} disabled={nudge(i) <= -NUDGE_MAX_MS} onClick={() => void studio.setNudge(i, nudge(i) - NUDGE_STEP_MS)} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[14px] font-semibold disabled:opacity-40">◀</button>
+                      <button type="button" aria-label={`Nudge ${tr.title} earlier`} disabled={nudge(i) <= -NUDGE_MAX_MS} onClick={() => void run(studio.setNudge(i, nudge(i) - NUDGE_STEP_MS))} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[14px] font-semibold disabled:opacity-40">◀</button>
                       <span className="min-w-[72px] text-center text-[17px] font-extrabold tabular-nums" data-testid={`nudge-${i + 1}`}>{nudgeLabel(nudge(i))}</span>
-                      <button type="button" aria-label={`Nudge ${tr.title} later`} disabled={nudge(i) >= NUDGE_MAX_MS} onClick={() => void studio.setNudge(i, nudge(i) + NUDGE_STEP_MS)} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[14px] font-semibold disabled:opacity-40">▶</button>
+                      <button type="button" aria-label={`Nudge ${tr.title} later`} disabled={nudge(i) >= NUDGE_MAX_MS} onClick={() => void run(studio.setNudge(i, nudge(i) + NUDGE_STEP_MS))} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[14px] font-semibold disabled:opacity-40">▶</button>
                       {unsure.includes(i) && (
                         <span className="flex h-[22px] items-center gap-1.5 rounded-full bg-ink px-2 font-mono text-[10px] tracking-[0.08em] text-bg" data-testid={`check-by-ear-${i + 1}`}>
                           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-error-border shadow-[0_0_6px_1px_rgba(180,50,26,0.8)]" />CHECK BY EAR
                         </span>
                       )}
-                      {nudge(i) !== 0 && <button type="button" onClick={() => void studio.setNudge(i, 0)} className="ml-auto text-[13px] font-semibold underline underline-offset-[3px]" data-testid={`nudge-reset-${i + 1}`}>Back to auto</button>}
+                      {nudge(i) !== 0 && <button type="button" onClick={() => void run(studio.setNudge(i, 0))} className="ml-auto text-[13px] font-semibold underline underline-offset-[3px]" data-testid={`nudge-reset-${i + 1}`}>Back to auto</button>}
                     </div>
                   </div>
                   {tempoOf === i && (
