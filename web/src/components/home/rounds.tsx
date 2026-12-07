@@ -100,7 +100,7 @@ export function Rounds({ rounds }: { rounds: Round[] }) {
             )}
           </section>
         )}
-        <AllRounds rounds={rounds.filter((r) => groupOf(r) !== "turn")} />
+        <AllRounds rounds={rounds} />
       </section>
     </PlayProvider>
   );
@@ -197,7 +197,7 @@ function AllRounds({ rounds }: { rounds: Round[] }) {
           </span>
           <label className="flex h-10 w-full items-center gap-2.5 rounded-full bg-[#F0F0EC] px-3.5 text-[14px] md:ml-auto md:w-[260px]">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="flex-none text-ink-2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, DJ or track" aria-label="Search rounds" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#6A6A6E]" />
+            <input value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value.trim()) setMain("all"); }} placeholder="Search title, DJ or track" aria-label="Search rounds" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#6A6A6E]" />
           </label>
           <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort rounds"
             className="h-10 rounded-full border-[1.2px] border-chip-border bg-surface px-3.5 text-[13px] font-semibold">
@@ -236,7 +236,7 @@ function Row({ r, cols }: { r: Round; cols: string }) {
   const g = groupOf(r);
   const pub = g === "complete" && r.public;
   // Board M1cHomeRounds2: öffentliche Runde → „Make a story“ (öffnet die Story auf der Selection-Seite)
-  const action = g !== "complete" ? "Open" : r.public ? "Make a story" : !r.my_yes ? "Say yes" : `Remind ${name}`;
+  const action = g === "turn" ? `Pick track ${r.count + 1}` : g !== "complete" ? "Open" : r.public ? "Make a story" : !r.my_yes ? "Say yes" : `Remind ${name}`;
   const href = pub ? `/s/${r.id}` : `/chain/${r.id}`;
   return (
     <li className="relative border-t border-line-soft">
@@ -275,6 +275,7 @@ function Status({ r }: { r: Round }) {
     if (p === "public") return word(<span className="h-2 w-2 bg-ink" />, "Public");
     return word(<span className="box-border h-2.5 w-2.5 rounded-full border-[1.5px] border-ink" />, "Private");
   }
+  if (g === "turn") return word(<span className="ping h-2 w-2 rounded-full" style={{ background: roleColor(r, r.my_role) }} />, "Your turn");
   if (g === "open") return word(<span className="h-2 w-2 rounded-full border-[1.5px] border-dashed border-ink" />, "Invite open");
   if (g === "waiting") return word(<span className="ping h-2 w-2 rounded-full" style={{ background: otherColor(r) }} />, `${firstName(r.other?.name ?? "")}’s turn`);
   return word(<span className="h-0.5 w-2.5 bg-ink-3" />, "Ended");
