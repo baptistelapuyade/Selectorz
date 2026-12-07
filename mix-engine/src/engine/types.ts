@@ -1,6 +1,6 @@
 // Gemeinsame Typen der Mix-Engine. UI-unabhängig.
 
-export const ENGINE_VERSION = 'selectorz-mix-engine@0.1.3-spike';
+export const ENGINE_VERSION = 'selectorz-mix-engine@0.1.4-spike';
 
 /** PCM, kanalweise (nicht interleaved). */
 export interface Pcm {
@@ -70,7 +70,7 @@ export interface TrackAnalysis {
   /** Woher die „Eins“ stammt: Downbeats des Modells oder Korrektur über die Phrasen. */
   barPhaseSource: 'model' | 'phrases';
   /** Rohdaten für die erneute Ableitung ohne Inferenz (Bandleistung je Frame, Feinjustierung in s). */
-  raw?: { low: Float32Array; mid: Float32Array; high: Float32Array; fineShift: number; phaseAmbiguity?: number };
+  raw?: { low: Float32Array; mid: Float32Array; high: Float32Array; fineShift: number; phaseAmbiguity?: number; kick?: { fps: number; low: Uint8Array; click: Uint8Array } };
   /** true, wenn das Ergebnis aus dem lokalen Analyse-Cache stammt (Zeiten sind dann die des ersten Laufs). */
   fromCache?: boolean;
 }
@@ -147,6 +147,8 @@ export interface TimelineTrack {
   mixStart: number;
   mixEnd: number;
   gainDb: number;
+  /** Automatische Ausrichtung im Übergang auf den Track davor (Beats, kommt zu gridShiftBeats dazu). */
+  alignBeats: number;
   /** Lautstärke-Fader (linear, 0..1). */
   fader: Envelope;
   /** Low-Shelf-Gain für Bass swap (dB, 0 = voll, -40 = weg). */

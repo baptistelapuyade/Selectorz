@@ -2,7 +2,7 @@
 import type { AnalysisTimings, TrackAnalysis } from '../types';
 import { inferLogits, type LoadedModel } from './beatthis';
 import { extractFeatures, SAMPLE_RATE } from './features';
-import { applyPhaseShift, barEnergies, chooseBarPhase, detectSections, fitGrid, medianBpm, phraseOffset, phaseScan } from './grid';
+import { applyPhaseShift, barEnergies, chooseBarPhase, detectSections, fitGrid, medianBpm, phraseOffset, phaseScanCurves, kickCurves } from './grid';
 import { integratedLoudness } from './loudness';
 import { postprocess } from './postprocess';
 
@@ -33,7 +33,8 @@ export async function analyzeTrack(
 
   const { beats, downbeats } = postprocess(logits.beat, logits.downbeat);
   const rough = fitGrid(beats, downbeats, duration);
-  const scan = rough ? phaseScan(input.pcm, SAMPLE_RATE, rough) : { shift: 0, ambiguity: 0 };
+  const kick = kickCurves(input.pcm, SAMPLE_RATE);
+  const scan = rough ? phaseScanCurves(kick, rough) : { shift: 0, ambiguity: 0 };
   const fineShift = scan.shift;
   const t3 = performance.now();
 
@@ -55,7 +56,7 @@ export async function analyzeTrack(
     downbeats,
     loudness,
     timings,
-    raw: { low: feats.low, mid: feats.mid, high: feats.high, fineShift, phaseAmbiguity: scan.ambiguity },
+    raw: { low: feats.low, mid: feats.mid, high: feats.high, fineShift, phaseAmbiguity: scan.ambiguity, kick },
   });
 }
 
