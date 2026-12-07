@@ -104,8 +104,10 @@ export function fitGrid(beats: number[], downbeats: number[], duration: number):
  * Feinjustierung der Raster-Phase an den Kick-Einsätzen.
  * Beat This! liefert Beats im 20-ms-Raster und (je nach Material) mit einigen ms Versatz
  * zum hörbaren Einsatz. Für taktgenaue Übergänge richten wir das Raster an der
- * Onset-Funktion des Bassbands (< 150 Hz) aus: Verschiebung δ in ±25 ms, die die Summe
- * der Onset-Stärke an allen Rasterpositionen maximiert.
+ * Onset-Funktion des Bassbands (< 150 Hz) aus: Verschiebung δ, die die Summe der Onset-Stärke
+ * an allen Rasterpositionen maximiert. Suchbereich ±100 ms (höchstens 1/5 Schlag): bei echten
+ * Tracks lag das Raster bis 90 ms hinter der Kick, mit ±25 ms blieben 30–40 ms Versatz zwischen
+ * zwei Tracks hörbar (PO-Test 7.12., Manuold/Jackfruit/Fugazi).
  * Gibt die Verschiebung in Sekunden zurück (positiv = später).
  */
 /** Wendet die Feinjustierung an (t0 verschieben, Taktzahl neu). */
@@ -116,7 +118,7 @@ export function applyPhaseShift(grid: BeatGrid, shift: number, duration: number)
   return { ...grid, t0, barCount, phaseShiftMs: shift * 1000 };
 }
 
-export function refinePhase(pcm: Float32Array, sampleRate: number, grid: Pick<BeatGrid, 't0' | 'period'>, maxShift = 0.025): number {
+export function refinePhase(pcm: Float32Array, sampleRate: number, grid: Pick<BeatGrid, 't0' | 'period'>, maxShift = Math.min(0.1, 0.2 * grid.period)): number {
   // Tiefpass 2. Ordnung (RBJ) bei 150 Hz
   const w0 = (2 * Math.PI * 150) / sampleRate;
   const alpha = Math.sin(w0) / (2 * Math.SQRT1_2);

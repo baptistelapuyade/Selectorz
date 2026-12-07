@@ -1,6 +1,6 @@
 // Gemeinsame Typen der Mix-Engine. UI-unabhängig.
 
-export const ENGINE_VERSION = 'selectorz-mix-engine@0.1.1-spike';
+export const ENGINE_VERSION = 'selectorz-mix-engine@0.1.2-spike';
 
 /** PCM, kanalweise (nicht interleaved). */
 export interface Pcm {

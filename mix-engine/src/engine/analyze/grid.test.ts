@@ -73,6 +73,21 @@ describe('refinePhase', () => {
     const shift = refinePhase(pcm, sr, { t0: 0.5 + 0.012, period: p });
     expect(Math.abs(shift + 0.012)).toBeLessThan(0.0025);
   });
+  it('findet auch einen großen Versatz (70 ms), ohne auf den Offbeat zu springen', () => {
+    const sr = 22050, p = 60 / 125;
+    const pcm = new Float32Array(sr * 30);
+    let s = 11;
+    for (let i = 0; i < pcm.length; i++) { s = (s * 16807) % 2147483647; pcm[i] = (s / 2147483647 - 0.5) * 0.02; }
+    for (let t = 0.5; t < 29.5; t += p) {
+      const at = Math.round(t * sr);
+      for (let i = 0; i < sr * 0.25; i++) { const tt = i / sr; pcm[at + i] += 0.8 * Math.sin(2 * Math.PI * (50 * tt + (70 / 25) * (1 - Math.exp(-25 * tt)))) * Math.exp(-tt / 0.12); }
+      // Hi-Hat auf dem Offbeat (hoch, soll nicht zählen)
+      const off = Math.round((t + p / 2) * sr);
+      for (let i = 0; i < sr * 0.03 && off + i < pcm.length; i++) { s = (s * 16807) % 2147483647; pcm[off + i] += (s / 2147483647 - 0.5) * 0.6 * Math.exp(-i / (sr * 0.008)); }
+    }
+    const shift = refinePhase(pcm, sr, { t0: 0.5 + 0.07, period: p });
+    expect(Math.abs(shift + 0.07)).toBeLessThan(0.0025);
+  });
 });
 
 describe('Phrasen und Abschnitte', () => {
