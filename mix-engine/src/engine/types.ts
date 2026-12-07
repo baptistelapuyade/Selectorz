@@ -1,6 +1,6 @@
 // Gemeinsame Typen der Mix-Engine. UI-unabhängig.
 
-export const ENGINE_VERSION = 'selectorz-mix-engine@0.1.2-spike';
+export const ENGINE_VERSION = 'selectorz-mix-engine@0.1.3-spike';
 
 /** PCM, kanalweise (nicht interleaved). */
 export interface Pcm {
@@ -28,6 +28,8 @@ export interface BeatGrid {
   downbeatConfidence: number;
   /** Feinjustierung der Phase an den Kick-Einsätzen (ms, positiv = später). */
   phaseShiftMs: number;
+  /** Wie eindeutig die Kick-Lage ist: 0 = eindeutig, 1 = zwei gleich starke Lagen (gebrochener Beat, Bass zwischen den Kicks). */
+  phaseAmbiguity: number;
 }
 
 /** Energie eines Takts in drei Bändern (dB, relativ). */
@@ -68,7 +70,7 @@ export interface TrackAnalysis {
   /** Woher die „Eins“ stammt: Downbeats des Modells oder Korrektur über die Phrasen. */
   barPhaseSource: 'model' | 'phrases';
   /** Rohdaten für die erneute Ableitung ohne Inferenz (Bandleistung je Frame, Feinjustierung in s). */
-  raw?: { low: Float32Array; mid: Float32Array; high: Float32Array; fineShift: number };
+  raw?: { low: Float32Array; mid: Float32Array; high: Float32Array; fineShift: number; phaseAmbiguity?: number };
   /** true, wenn das Ergebnis aus dem lokalen Analyse-Cache stammt (Zeiten sind dann die des ersten Laufs). */
   fromCache?: boolean;
 }

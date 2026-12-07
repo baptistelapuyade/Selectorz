@@ -148,7 +148,7 @@ describe("Automix: Rezept", () => {
     const tracks = [122, 124, 113, 124, 123, 125].map((bpm, i) => {
       const period = 60 / bpm;
       return { id: String(i + 1), title: `Track ${i + 1} with a rather long title (Extended Mix)`, bpm, duration: 1 + 192 * 4 * period,
-        grid: { t0: 1, period, beatsPerBar: 4 as const, barCount: 192, residualMs: 3, inlierShare: 0.98, downbeatConfidence: 0.9, phaseShiftMs: 0 },
+        grid: { t0: 1, period, beatsPerBar: 4 as const, barCount: 192, residualMs: 3, inlierShare: 0.98, downbeatConfidence: 0.9, phaseShiftMs: 0, phaseAmbiguity: 0 },
         phraseBars: 8, phraseOffset: 0, introEndBar: 32, outroStartBar: 160, loudness: -10 };
     });
     const recipe = plan(tracks);

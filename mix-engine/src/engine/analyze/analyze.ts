@@ -2,7 +2,7 @@
 import type { AnalysisTimings, TrackAnalysis } from '../types';
 import { inferLogits, type LoadedModel } from './beatthis';
 import { extractFeatures, SAMPLE_RATE } from './features';
-import { applyPhaseShift, barEnergies, chooseBarPhase, detectSections, fitGrid, medianBpm, phraseOffset, refinePhase } from './grid';
+import { applyPhaseShift, barEnergies, chooseBarPhase, detectSections, fitGrid, medianBpm, phraseOffset, phaseScan } from './grid';
 import { integratedLoudness } from './loudness';
 import { postprocess } from './postprocess';
 
@@ -33,7 +33,8 @@ export async function analyzeTrack(
 
   const { beats, downbeats } = postprocess(logits.beat, logits.downbeat);
   const rough = fitGrid(beats, downbeats, duration);
-  const fineShift = rough ? refinePhase(input.pcm, SAMPLE_RATE, rough) : 0;
+  const scan = rough ? phaseScan(input.pcm, SAMPLE_RATE, rough) : { shift: 0, ambiguity: 0 };
+  const fineShift = scan.shift;
   const t3 = performance.now();
 
   const timings: AnalysisTimings = {
@@ -54,7 +55,7 @@ export async function analyzeTrack(
     downbeats,
     loudness,
     timings,
-    raw: { low: feats.low, mid: feats.mid, high: feats.high, fineShift },
+    raw: { low: feats.low, mid: feats.mid, high: feats.high, fineShift, phaseAmbiguity: scan.ambiguity },
   });
 }
 
@@ -69,11 +70,11 @@ export type RawAnalysis = Pick<
  * diesen Schritten ohne neue Inferenz greifen.
  */
 export function deriveAnalysis(r: RawAnalysis): TrackAnalysis {
-  const { low, mid, high, fineShift } = r.raw;
+  const { low, mid, high, fineShift, phaseAmbiguity = 0 } = r.raw;
   const rough = fitGrid(r.beats, r.downbeats, r.duration);
   let grid = rough
-    ? applyPhaseShift(rough, fineShift, r.duration)
-    : { t0: 0, period: 0.5, beatsPerBar: 4 as const, barCount: Math.floor(r.duration / 2), residualMs: NaN, inlierShare: 0, downbeatConfidence: 0, phaseShiftMs: 0 };
+    ? { ...applyPhaseShift(rough, fineShift, r.duration), phaseAmbiguity }
+    : { t0: 0, period: 0.5, beatsPerBar: 4 as const, barCount: Math.floor(r.duration / 2), residualMs: NaN, inlierShare: 0, downbeatConfidence: 0, phaseShiftMs: 0, phaseAmbiguity: 1 };
   let barPhaseSource: TrackAnalysis['barPhaseSource'] = 'model';
   if (rough) {
     const c = chooseBarPhase(grid, low, mid, high, r.duration);

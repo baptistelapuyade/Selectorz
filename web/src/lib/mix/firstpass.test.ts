@@ -4,7 +4,7 @@ import { editTransition } from "../../../../mix-engine/src/engine/plan/edit";
 import { plan, type PlanTrack } from "../../../../mix-engine/src/engine/plan/plan";
 import { resolveTimeline } from "../../../../mix-engine/src/engine/plan/timeline";
 import {
-  barAmps, blendCards, clock, mixOwner, nowLine, numberWord, oneShiftBeats, sourceBarAt, storedRecipeFits,
+  barAmps, blendCards, clock, mixOwner, nowLine, nudgeLabel, nudgeMs, numberWord, oneShiftBeats, withNudge, sourceBarAt, storedRecipeFits,
   stretchPct, tempoSuggestion, tracklistTimes,
 } from "./firstpass";
 
@@ -12,7 +12,7 @@ function track(id: string, bpm: number, bars = 192): PlanTrack {
   const period = 60 / bpm;
   return {
     id, title: `T${id}`, bpm, duration: 1 + bars * 4 * period + 2,
-    grid: { t0: 1, period, beatsPerBar: 4, barCount: bars, residualMs: 3, inlierShare: 0.98, downbeatConfidence: 0.9, phaseShiftMs: 0 },
+    grid: { t0: 1, period, beatsPerBar: 4, barCount: bars, residualMs: 3, inlierShare: 0.98, downbeatConfidence: 0.9, phaseShiftMs: 0, phaseAmbiguity: 0 },
     phraseBars: 8, phraseOffset: 0, introEndBar: 32, outroStartBar: bars - 32, loudness: -10,
   };
 }
@@ -166,5 +166,39 @@ describe("Länge, Lautstärke", async () => {
     expect(gainLabel(0)).toBe("0 dB");
     expect(gainLabel(-3)).toBe("−3 dB");
     expect(gainLabel(2)).toBe("+2 dB");
+  });
+});
+
+describe("Nudge (Raster in ms)", () => {
+  const p = 60 / 128;
+  it("steckt im Nachkomma-Anteil, ganze Beats bleiben", () => {
+    expect(nudgeMs(0, p)).toBe(0);
+    const g = withNudge(2, p, 15);
+    expect(Math.round(g)).toBe(2);
+    expect(nudgeMs(g, p)).toBe(15);
+    expect(nudgeMs(withNudge(-1, p, -90), p)).toBe(-90);
+  });
+  it("+ heißt: Track klingt später (Raster liegt früher im Track)", () => {
+    expect(withNudge(0, p, 20)).toBeLessThan(0);
+  });
+  it("begrenzt auf ±100 ms und rundet auf ganze ms", () => {
+    expect(nudgeMs(withNudge(0, p, 250), p)).toBe(100);
+    expect(nudgeMs(withNudge(0, p, -250), p)).toBe(-100);
+    expect(nudgeMs(withNudge(0, p, 4.6), p)).toBe(5);
+  });
+  it("Beschriftung", () => {
+    expect(nudgeLabel(15)).toBe("+15 ms");
+    expect(nudgeLabel(-5)).toBe("−5 ms");
+    expect(nudgeLabel(0)).toBe("0 ms");
+  });
+  it("Timeline: +20 ms Nudge lässt den Track 20 ms später klingen", () => {
+    const two = [track("a", 128), track("b", 128)];
+    const r = plan(two);
+    const t1 = resolveTimeline(r, two);
+    const r2 = { ...r, tracks: r.tracks.map((t, i) => (i === 1 ? { ...t, gridShiftBeats: withNudge(t.gridShiftBeats, p, 20) } : t)) };
+    const t2 = resolveTimeline(r2, two);
+    // Gleiche Mix-Zeit, Quelle 20 ms früher = Track klingt 20 ms später
+    expect((t1.tracks[1].sourceStart - t2.tracks[1].sourceStart) * 1000).toBeCloseTo(20, 1);
+    expect(t2.tracks[1].mixStart).toBeCloseTo(t1.tracks[1].mixStart, 6);
   });
 });

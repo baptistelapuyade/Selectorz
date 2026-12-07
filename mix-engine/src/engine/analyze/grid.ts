@@ -97,19 +97,10 @@ export function fitGrid(beats: number[], downbeats: number[], duration: number):
     inlierShare: inliers / beats.length,
     downbeatConfidence: total ? votes[phase] / total : 0,
     phaseShiftMs: 0,
+    phaseAmbiguity: 0,
   };
 }
 
-/**
- * Feinjustierung der Raster-Phase an den Kick-Einsätzen.
- * Beat This! liefert Beats im 20-ms-Raster und (je nach Material) mit einigen ms Versatz
- * zum hörbaren Einsatz. Für taktgenaue Übergänge richten wir das Raster an der
- * Onset-Funktion des Bassbands (< 150 Hz) aus: Verschiebung δ, die die Summe der Onset-Stärke
- * an allen Rasterpositionen maximiert. Suchbereich ±100 ms (höchstens 1/5 Schlag): bei echten
- * Tracks lag das Raster bis 90 ms hinter der Kick, mit ±25 ms blieben 30–40 ms Versatz zwischen
- * zwei Tracks hörbar (PO-Test 7.12., Manuold/Jackfruit/Fugazi).
- * Gibt die Verschiebung in Sekunden zurück (positiv = später).
- */
 /** Wendet die Feinjustierung an (t0 verschieben, Taktzahl neu). */
 export function applyPhaseShift(grid: BeatGrid, shift: number, duration: number): BeatGrid {
   let t0 = grid.t0 + shift;
@@ -118,45 +109,92 @@ export function applyPhaseShift(grid: BeatGrid, shift: number, duration: number)
   return { ...grid, t0, barCount, phaseShiftMs: shift * 1000 };
 }
 
+/**
+ * Feinjustierung der Raster-Phase an den Kick-Einsätzen.
+ * Beat This! liefert Beats im 20-ms-Raster und (je nach Material) mit einigen ms Versatz
+ * zum hörbaren Einsatz. Für taktgenaue Übergänge richten wir das Raster an den Kick-Einsätzen
+ * aus (tiefes Band < 150 Hz zusammen mit dem Klick > 2 kHz, siehe phaseScan). Suchbereich ±100 ms (höchstens 1/5 Schlag): bei echten
+ * Tracks lag das Raster bis 90 ms hinter der Kick, mit ±25 ms blieben 30–40 ms Versatz zwischen
+ * zwei Tracks hörbar (PO-Test 7.12., Manuold/Jackfruit/Fugazi).
+ * Gibt die Verschiebung in Sekunden zurück (positiv = später).
+ */
 export function refinePhase(pcm: Float32Array, sampleRate: number, grid: Pick<BeatGrid, 't0' | 'period'>, maxShift = Math.min(0.1, 0.2 * grid.period)): number {
-  // Tiefpass 2. Ordnung (RBJ) bei 150 Hz
-  const w0 = (2 * Math.PI * 150) / sampleRate;
-  const alpha = Math.sin(w0) / (2 * Math.SQRT1_2);
-  const cw = Math.cos(w0);
-  const a0 = 1 + alpha;
-  const b0 = (1 - cw) / 2 / a0, b1 = (1 - cw) / a0, b2 = b0, a1 = (-2 * cw) / a0, a2 = (1 - alpha) / a0;
-  const hop = 32; // ~1,5 ms bei 22 050 Hz
+  return phaseScan(pcm, sampleRate, grid, maxShift).shift;
+}
+
+/** Onset-Funktion eines Bands (RBJ-Biquads, Hüllkurve je hop Samples, positive log-Änderung). */
+function bandOnsets(pcm: Float32Array, sampleRate: number, hop: number, kind: 'low' | 'click'): Float32Array {
+  // RBJ-Biquads 2. Ordnung (Q 0,707)
+  const biquad = (type: 'lp' | 'hp', fc: number) => {
+    const w0 = (2 * Math.PI * fc) / sampleRate, alpha = Math.sin(w0) / (2 * Math.SQRT1_2), cw = Math.cos(w0), a0 = 1 + alpha;
+    const k = type === 'lp' ? (1 - cw) / 2 : (1 + cw) / 2;
+    return { b0: k / a0, b1: (type === 'lp' ? 2 * k : -2 * k) / a0, b2: k / a0, a1: (-2 * cw) / a0, a2: (1 - alpha) / a0, x1: 0, x2: 0, y1: 0, y2: 0 };
+  };
+  // low: Tiefpass 150 Hz (Kick und Bass) · click: zweimal Hochpass 2 kHz (der Klick am Anfang einer
+  // Kick; ein Basston hat ihn kaum, und 24 dB/Oktave halten seinen Grundton heraus)
+  const stages = kind === 'low' ? [biquad('lp', 150)] : [biquad('hp', 2000), biquad('hp', 2000)];
   const nFrames = Math.floor(pcm.length / hop);
   const env = new Float32Array(nFrames);
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   for (let f = 0; f < nFrames; f++) {
     let e = 0;
     for (let i = f * hop; i < (f + 1) * hop; i++) {
-      const x = pcm[i];
-      const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-      x2 = x1; x1 = x; y2 = y1; y1 = y;
-      e += y * y;
+      let x = pcm[i];
+      for (const q of stages) {
+        const y = q.b0 * x + q.b1 * q.x1 + q.b2 * q.x2 - q.a1 * q.y1 - q.a2 * q.y2;
+        q.x2 = q.x1; q.x1 = x; q.y2 = q.y1; q.y1 = y;
+        x = y;
+      }
+      e += x * x;
     }
     env[f] = Math.sqrt(e / hop);
   }
-  // Onset-Funktion: positive Änderung, logarithmisch komprimiert
   const odf = new Float32Array(nFrames);
   for (let f = 1; f < nFrames; f++) odf[f] = Math.max(0, Math.log1p(100 * env[f]) - Math.log1p(100 * env[f - 1]));
+  return odf;
+}
+
+/**
+ * Wie refinePhase, liefert zusätzlich, wie eindeutig die gefundene Lage ist.
+ * Die Lage ist die, an der tiefe Einsätze (< 150 Hz) und der Klick (über 2 kHz) zusammen am stärksten
+ * sind: so gewinnt die Kick und nicht ein Basston kurz danach (Fabe Ger: Bass +77 ms, Kick −17 ms).
+ * ambiguity: Anteil der 16-Takt-Abschnitte, deren eigene beste Lage mehr als 8 ms von der Lage
+ * über den ganzen Track abweicht. Grundlage für den Hinweis „Check by ear“.
+ */
+export function phaseScan(pcm: Float32Array, sampleRate: number, grid: Pick<BeatGrid, 't0' | 'period'>, maxShift = Math.min(0.1, 0.2 * grid.period)): { shift: number; ambiguity: number } {
+  const hop = 32; // ~1,5 ms bei 22 050 Hz
+  const low = bandOnsets(pcm, sampleRate, hop, 'low');
+  const click = bandOnsets(pcm, sampleRate, hop, 'click');
   const fps = sampleRate / hop;
   const steps = Math.round(maxShift * fps);
-  let best = 0;
-  let bestScore = -Infinity;
-  for (let s = -steps; s <= steps; s++) {
-    let score = 0;
-    for (let t = grid.t0 + (s / fps); t < pcm.length / sampleRate; t += grid.period) {
-      if (t < 0) continue;
-      const f = Math.round(t * fps);
-      // kleines Fenster (±1 Frame), damit der Anstieg sicher getroffen wird
-      score += (odf[f - 1] ?? 0) + (odf[f] ?? 0) + (odf[f + 1] ?? 0);
+  const end = pcm.length / sampleRate;
+  const sum = (odf: Float32Array, f: number, w: number) => { let x = 0; for (let k = -w; k <= w; k++) x += odf[f + k] ?? 0; return x; };
+  // beste Verschiebung (in Frames) für die Beats im Bereich [from, to)
+  const bestIn = (from: number, to: number) => {
+    let best = 0, bestScore = -Infinity;
+    for (let s = -steps; s <= steps; s++) {
+      let l = 0, c = 0;
+      for (let t = from + s / fps; t < to + s / fps && t < end; t += grid.period) {
+        if (t < 0) continue;
+        const f = Math.round(t * fps);
+        // kleines Fenster (±1 Frame) für den Anstieg im Bass, etwas breiter (±3) für den Klick
+        l += sum(low, f, 1);
+        c += sum(click, f, 3);
+      }
+      const score = l * c;
+      if (score > bestScore) { bestScore = score; best = s; }
     }
-    if (score > bestScore) { bestScore = score; best = s; }
+    return { best, bestScore };
+  };
+  const all = bestIn(grid.t0, Infinity);
+  const seg = 16 * 4 * grid.period;
+  let n = 0, off = 0;
+  for (let from = grid.t0; from + seg <= end; from += seg) {
+    const r = bestIn(from, from + seg);
+    if (!(r.bestScore > 0)) continue;
+    n++;
+    if (Math.abs(r.best - all.best) / fps > 0.008) off++;
   }
-  return best / fps;
+  return { shift: all.best / fps, ambiguity: n ? off / n : 0 };
 }
 
 export function barTime(grid: Pick<BeatGrid, 't0' | 'period'>, bar: number): number {

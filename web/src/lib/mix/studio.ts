@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import type { LivePlayer, MixRecipe, StretchPool, StretchedTrack, Timeline, TrackAnalysis, TransitionPatch } from "../../../engine-types";
 import { track as log } from "@/components/analytics";
 import { loadEngine } from "./engine";
-import { acceptEdit, clampGain, lengthCandidates, lengthMovedNote, oneShiftBeats, patchTransition, storedRecipeFits } from "./firstpass";
+import { acceptEdit, clampGain, lengthCandidates, lengthMovedNote, oneShiftBeats, patchTransition, storedRecipeFits, withNudge } from "./firstpass";
 import { getSession, withBpm } from "./session";
 
 /** Wartet, bis der Browser einmal gezeichnet hat, damit ein Ladezustand sichtbar ist, bevor gerechnet wird. */
@@ -261,6 +261,18 @@ class Studio {
     const cur = this.state.recipe;
     if (!cur) return;
     await this.apply({ ...cur, masterBpm: bpm, masterTempoMode: "manual" }, { save: true });
+  }
+
+  /** Raster eines Tracks um ms verschieben (Board MixEditor10, Feld GRID). Positiv = Track klingt später. */
+  async setNudge(trackIndex: number, ms: number) {
+    const cur = this.state.recipe;
+    const a = this.state.analyses[trackIndex];
+    if (!cur || !a) return;
+    const gridShiftBeats = withNudge(cur.tracks[trackIndex].gridShiftBeats, a.grid.period, ms);
+    if (gridShiftBeats === cur.tracks[trackIndex].gridShiftBeats) return;
+    if (a.grid.t0 + gridShiftBeats * a.grid.period < 0) return;
+    await this.apply({ ...cur, tracks: cur.tracks.map((t, i) => (i === trackIndex ? { ...t, gridShiftBeats } : t)) }, { save: true });
+    log("blend_shaped", { kind: "nudge" });
   }
 
   /** „Set the one here“: der Beat an der aktuellen Stelle im Track wird zur Eins. */
