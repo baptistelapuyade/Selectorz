@@ -8,10 +8,10 @@ import { BIO_MAX, type EditDraft } from "@/lib/edit/model";
 import { lookTokens, photoUrl } from "@/lib/profile";
 import { Panel } from "./panel";
 
-type Props = { d: EditDraft; handle: string; set: (patch: Partial<EditDraft>) => void; onPhoto: () => void; onClose: () => void };
+type Props = { d: EditDraft; handle: string; publishedAccent: string | null; set: (patch: Partial<EditDraft>) => void; onPhoto: () => void; onClose: () => void };
 
 // Grunddaten (M1cBasics): Foto, Name, feste Adresse, Sound, Based, Plays, About you, Look, Akzentfarbe.
-export function BasicsPanel({ d, handle, set, onPhoto, onClose }: Props) {
+export function BasicsPanel({ d, handle, publishedAccent, set, onPhoto, onClose }: Props) {
   const [genreOpen, setGenreOpen] = useState(false);
   const t = lookTokens(d.look, d.accent);
   const src = photoUrl(d.photo_path, d.look, d.photo_style);
@@ -156,6 +156,13 @@ export function BasicsPanel({ d, handle, set, onPhoto, onClose }: Props) {
             />
           ))}
         </span>
+        {/* Runden und Ketten nutzen die veröffentlichte Farbe (Board M2Basics_v3) */}
+        {publishedAccent && publishedAccent !== d.accent && (
+          <p className="flex items-center gap-2 text-[13px] font-semibold" data-testid="accent-unpublished">
+            <span aria-hidden className="h-2 w-2 flex-none rounded-full shadow-[inset_0_0_0_1px_rgba(17,17,17,0.15)]" style={{ background: d.accent }} />
+            Your rounds use this colour after you publish.
+          </p>
+        )}
       </div>
 
       {genreOpen && <GenreSheet value={d.genres} onDone={(genres) => set({ genres })} onClose={() => setGenreOpen(false)} />}

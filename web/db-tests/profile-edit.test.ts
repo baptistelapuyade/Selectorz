@@ -134,6 +134,19 @@ describe("Veröffentlichen, verwerfen, offline nehmen", () => {
     expect((await mine(u)).changed).toBe(false);
   });
 
+  it("P7: Editor bekommt die veröffentlichte Farbe (für den Hinweis); neue Farbe erst nach „Publish changes“", async () => {
+    const u = await newUser();
+    await live(u);
+    const before = await mine(u);
+    const first = before.published_accent;
+    expect(first).toBe(before.draft.accent);
+    const s = await save(u, base(u, { accent: "#6EC1FF", sections: [mix()] }));
+    expect(s.draft.accent).toBe("#6EC1FF");
+    expect(s.published_accent).toBe(first);
+    await publish(u);
+    expect((await mine(u)).published_accent).toBe("#6EC1FF");
+  });
+
   it("P2: Ohne sichtbare Musik kein Veröffentlichen; die öffentliche Seite bleibt, wie sie war", async () => {
     const u = await newUser();
     const h = await live(u);
