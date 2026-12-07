@@ -160,6 +160,9 @@ function bandOnsets(pcm: Float32Array, sampleRate: number, hop: number, kind: 'l
  * ambiguity: Anteil der 16-Takt-Abschnitte, deren eigene beste Lage mehr als 8 ms von der Lage
  * über den ganzen Track abweicht. Grundlage für den Hinweis „Check by ear“.
  */
+/** Ab diesem Verhältnis (stärkste Lage / Median) gilt der Klick als vorhanden. */
+const CLICK_CONTRAST = 1.5;
+
 export function phaseScan(pcm: Float32Array, sampleRate: number, grid: Pick<BeatGrid, 't0' | 'period'>, maxShift = Math.min(0.1, 0.2 * grid.period)): { shift: number; ambiguity: number } {
   const hop = 32; // ~1,5 ms bei 22 050 Hz
   const low = bandOnsets(pcm, sampleRate, hop, 'low');
@@ -170,7 +173,7 @@ export function phaseScan(pcm: Float32Array, sampleRate: number, grid: Pick<Beat
   const sum = (odf: Float32Array, f: number, w: number) => { let x = 0; for (let k = -w; k <= w; k++) x += odf[f + k] ?? 0; return x; };
   // beste Verschiebung (in Frames) für die Beats im Bereich [from, to)
   const bestIn = (from: number, to: number) => {
-    let best = 0, bestScore = -Infinity;
+    const L: number[] = [], C: number[] = [];
     for (let s = -steps; s <= steps; s++) {
       let l = 0, c = 0;
       for (let t = from + s / fps; t < to + s / fps && t < end; t += grid.period) {
@@ -180,8 +183,16 @@ export function phaseScan(pcm: Float32Array, sampleRate: number, grid: Pick<Beat
         l += sum(low, f, 1);
         c += sum(click, f, 3);
       }
-      const score = l * c;
-      if (score > bestScore) { bestScore = score; best = s; }
+      L.push(l); C.push(c);
+    }
+    // Den Klick nur mitzählen, wenn er sich deutlich abhebt (Kick ohne Klick, z. B. reine Sinus-Kick: nur Bass)
+    const sorted = [...C].sort((a, b) => a - b);
+    const med = sorted[Math.floor(sorted.length / 2)];
+    const useClick = med > 0 && sorted[sorted.length - 1] >= CLICK_CONTRAST * med;
+    let best = 0, bestScore = -Infinity;
+    for (let i = 0; i < L.length; i++) {
+      const score = useClick ? L[i] * C[i] : L[i];
+      if (score > bestScore) { bestScore = score; best = i - steps; }
     }
     return { best, bestScore };
   };
