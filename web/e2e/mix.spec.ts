@@ -133,8 +133,14 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await shot(page, "mix-02-first-pass");
 
   // 03 Shape (AM-08): Blend 1 auf 8 Takte, Stil, Hören, gespeichert
+  // Mix läuft weiter, wenn man in einen Blend geht: der Knopf zeigt Pause (PO 7.12.)
+  await page.getByTestId("pass-play").click();
+  await expect(page.getByTestId("pass-play")).toHaveText("Pause");
   await page.getByTestId("blend-1").click();
   await expect(page).toHaveURL(/step=shape&blend=1$/);
+  await expect(page.getByTestId("listen")).toHaveText("Pause the mix");
+  await page.getByTestId("listen").click();
+  await expect(page.getByTestId("listen")).toHaveText("Listen to this blend");
   await expect(page.getByTestId("shape-chip")).toHaveText("AUTO");
   // Länge, die nicht passt: nie stumm, immer ein Hinweis (verschoben oder „don't fit“)
   await page.getByRole("button", { name: "32", exact: true }).click();

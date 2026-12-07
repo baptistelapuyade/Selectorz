@@ -42,6 +42,8 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
   const card = blendCards(recipe, tl, tracks.map((t) => t.title))[index];
   const suggestion = tempoSuggestion(recipe.tracks.map((t) => t.bpm), recipe.masterBpm);
   const looping = s.loop === index && s.playing;
+  // Läuft der ganze Mix (vom First pass mitgebracht), zeigt der Knopf Pause statt „Listen“ (PO 7.12.)
+  const mixPlaying = s.playing && !looping;
   const len = x.style === "cut" ? 0 : x.style === "quick" ? 8 : x.bars;
 
   // Fenster um den Blend (Mix-Zeit)
@@ -305,16 +307,16 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
         <button
           type="button"
           disabled={s.phase !== "ready"}
-          onClick={() => void studio.toggleLoop(index)}
-          aria-pressed={looping}
+          onClick={() => (mixPlaying ? studio.pause() : void studio.toggleLoop(index))}
+          aria-pressed={looping || mixPlaying}
           data-testid="listen"
           aria-busy={s.busy || s.phase !== "ready"}
           className="ml-auto flex h-[58px] min-w-[260px] items-center gap-3 rounded-full border-2 border-ink bg-ink pl-2.5 pr-[22px] text-[16px] font-semibold text-bg disabled:opacity-60"
         >
           <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-bg text-ink">
-            {looping ? <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg> : <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M7 4.5v15l13-7.5z" /></svg>}
+            {looping || mixPlaying ? <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg> : <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M7 4.5v15l13-7.5z" /></svg>}
           </span>
-          {s.phase !== "ready" ? `Stretching… ${s.stretched} of ${s.stretchTotal}` : s.busy ? "Updating…" : looping ? "Stop listening" : "Listen to this blend"}
+          {s.phase !== "ready" ? `Stretching… ${s.stretched} of ${s.stretchTotal}` : s.busy ? "Updating…" : looping ? "Stop listening" : mixPlaying ? "Pause the mix" : "Listen to this blend"}
           {(s.busy || s.phase !== "ready") && <span aria-hidden className="busy-dot ml-auto" />}
         </button>
         <button type="button" onClick={onAll} className="flex h-[58px] items-center rounded-full border-2 border-ink px-[26px] text-[16px] font-semibold">Done</button>
