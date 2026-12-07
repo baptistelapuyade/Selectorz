@@ -98,12 +98,14 @@ export function FirstPass({ studio, s, tracks, onOpen, onBack, onPress, note }: 
             <button
               type="button"
               disabled={!ready}
+              aria-busy={!ready}
               onClick={() => (s.playing ? studio.pause() : void studio.play())}
-              className="flex h-12 items-center gap-3 rounded-full border-2 border-bg bg-bg pl-2 pr-[22px] text-[15px] font-semibold text-ink disabled:opacity-50"
+              className="flex h-12 items-center gap-3 rounded-full border-2 border-bg bg-bg pl-2 pr-[22px] text-[15px] font-semibold text-ink"
               data-testid="pass-play"
             >
               <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-ink text-bg">{s.playing ? <PauseIcon /> : <PlayIcon />}</span>
-              {s.playing ? "Pause" : "Play"}
+              {!ready ? `Stretching… ${s.stretched} of ${s.stretchTotal}` : s.playing ? "Pause" : "Play"}
+              {!ready && <span aria-hidden className="busy-dot" />}
             </button>
             <span className="text-[28px] font-extrabold tracking-[-0.04em]">{clock(pos)} <span className="text-[#77777D]">/ {clock(dur)}</span></span>
             <span className="ml-auto font-mono text-[10px] tracking-[0.1em] text-[#A6A6AC]" data-testid="now-line">{rightLine}</span>
