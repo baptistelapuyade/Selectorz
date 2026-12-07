@@ -219,3 +219,28 @@ export const GAIN_MIN = -12;
 export const GAIN_MAX = 6;
 export const clampGain = (db: number) => Math.max(GAIN_MIN, Math.min(GAIN_MAX, Math.round(db)));
 export const gainLabel = (db: number) => (Math.round(db) === 0 ? "0 dB" : `${db > 0 ? "+" : "−"}${Math.abs(Math.round(db))} dB`);
+
+// ───────── Raster nudgen (Board MixEditor10) ─────────
+/** Schritt und Grenze für ◀ ▶ im Feld GRID (ms). */
+export const NUDGE_STEP_MS = 5;
+export const NUDGE_MAX_MS = 100;
+
+/**
+ * Nudge steckt im Nachkomma-Anteil von gridShiftBeats (ganze Beats = „Set the one here“).
+ * Positiv = der Track klingt später: dafür liegt das Raster früher im Track (gridShift negativ).
+ */
+export function nudgeMs(gridShiftBeats: number, period: number): number {
+  const frac = gridShiftBeats - Math.round(gridShiftBeats);
+  return Math.round(-frac * period * 1000) || 0;
+}
+
+/** gridShiftBeats mit neuem Nudge (ganze Beats bleiben). */
+export function withNudge(gridShiftBeats: number, period: number, ms: number): number {
+  const clamped = Math.max(-NUDGE_MAX_MS, Math.min(NUDGE_MAX_MS, Math.round(ms)));
+  return Math.round(gridShiftBeats) - clamped / 1000 / period;
+}
+
+export const nudgeLabel = (ms: number) => `${ms > 0 ? "+" : ms < 0 ? "−" : ""}${Math.abs(ms)} ms`;
+
+/** Raster unsicher, wenn mehr als ein Fünftel der 16-Takt-Abschnitte die Kick woanders sieht (Messung 7.12.: saubere House-Tracks ≤ 0,11, Breaks und Fabe Ger ≥ 0,29). */
+export const PHASE_AMBIGUITY_MAX = 0.2;

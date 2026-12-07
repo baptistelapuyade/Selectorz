@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BarEnergy } from '../types';
-import { barTime, chooseBarPhase, detectSections, fitGrid, phraseOffset, refinePhase } from './grid';
+import { barTime, chooseBarPhase, detectSections, fitGrid, phaseScan, phraseOffset, refinePhase } from './grid';
 import { FPS } from './features';
 import { peakFrames, postprocess } from './postprocess';
 
@@ -90,6 +90,53 @@ describe('refinePhase', () => {
   });
 });
 
+describe('phaseScan', () => {
+  const sr = 22050, p = 60 / 128, seg = 16 * 4 * p;
+  const kick = (pcm: Float32Array, at: number, amp: number) => {
+    for (let i = 0; i < sr * 0.25 && at + i < pcm.length; i++) { const tt = i / sr; pcm[at + i] += amp * Math.sin(2 * Math.PI * (50 * tt + (70 / 25) * (1 - Math.exp(-25 * tt)))) * Math.exp(-tt / 0.025); }
+  };
+  /** vier 16-Takt-Abschnitte; bass(abschnitt) = Stärke eines tiefen Schlags 70 ms nach der Kick */
+  const track = (bass: (k: number) => number) => {
+    const pcm = new Float32Array(Math.ceil(sr * (0.5 + 4 * seg + 1)));
+    let s = 5;
+    for (let i = 0; i < pcm.length; i++) { s = (s * 16807) % 2147483647; pcm[i] = (s / 2147483647 - 0.5) * 0.02; }
+    for (let t = 0.5; t < 0.5 + 4 * seg - 0.01; t += p) {
+      kick(pcm, Math.round(t * sr), 0.5);
+      const b = bass(Math.floor((t - 0.5) / seg));
+      if (b) kick(pcm, Math.round((t + 0.07) * sr), b);
+    }
+    return pcm;
+  };
+  it('klare Kick: alle Abschnitte auf derselben Lage, eindeutig', () => {
+    const r = phaseScan(track(() => 0), sr, { t0: 0.53, period: p });
+    expect(Math.abs(r.shift + 0.03)).toBeLessThan(0.0025);
+    expect(r.ambiguity).toBe(0);
+  });
+  it('Kick mit Klick gegen lauteren Basston 80 ms später: nimmt die Kick (Fabe Ger, 7.12.)', () => {
+    const pcm = new Float32Array(Math.ceil(sr * 40));
+    let s = 9;
+    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 - 0.5; };
+    for (let i = 0; i < pcm.length; i++) pcm[i] = rnd() * 0.02;
+    for (let t = 0.5; t < 39; t += p) {
+      const at = Math.round(t * sr);
+      kick(pcm, at, 0.1);
+      for (let i = 0; i < sr * 0.004; i++) pcm[at + i] += rnd() * 0.8 * Math.exp(-i / (sr * 0.001)); // Klick
+      const bt = Math.round((t + 0.08) * sr);
+      for (let i = 0; i < sr * 0.2 && bt + i < pcm.length; i++) pcm[bt + i] += 2.0 * Math.sin(2 * Math.PI * 55 * (i / sr)) * Math.min(1, i / (sr * 0.004)) * Math.exp(-i / (sr * 0.15));
+    }
+    const r = phaseScan(pcm, sr, { t0: 0.5 + 0.04, period: p });
+    expect(Math.abs(r.shift + 0.04)).toBeLessThan(0.003);
+  });
+  it('zu kurz für ein Urteil (unter vier Abschnitten): eindeutig', () => {
+    const pcm = track((k) => (k % 2 ? 2 : 0)).subarray(0, Math.round(sr * (0.5 + 3 * seg)));
+    expect(phaseScan(pcm, sr, { t0: 0.53, period: p }).ambiguity).toBe(0);
+  });
+  it('Bass zwischen den Kicks, mal stärker, mal schwächer: Abschnitte springen, unsicher', () => {
+    const r = phaseScan(track((k) => (k % 2 ? 2 : 0)), sr, { t0: 0.53, period: p });
+    expect(r.ambiguity).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
 describe('Phrasen und Abschnitte', () => {
   const bar = (low: number, mid: number, high: number): BarEnergy => ({ low, mid, high });
 
@@ -157,14 +204,14 @@ describe('chooseBarPhase', () => {
   }
   it('korrigiert eine um zwei Beats versetzte Eins, wenn die Phrasen ab Beat 0 liegen', () => {
     const { low, mid, high, duration, p } = frames(125, 160);
-    const grid = { t0: 2 * p, period: p, beatsPerBar: 4 as const, barCount: 150, residualMs: 3, inlierShare: 1, downbeatConfidence: 0.55, phaseShiftMs: 0 };
+    const grid = { t0: 2 * p, period: p, beatsPerBar: 4 as const, barCount: 150, residualMs: 3, inlierShare: 1, downbeatConfidence: 0.55, phaseShiftMs: 0, phaseAmbiguity: 0 };
     const r = chooseBarPhase(grid, low, mid, high, duration);
     expect(r.changed).toBe(true);
     expect(r.grid.t0).toBeCloseTo(0, 6);
   });
   it('lässt eine passende Eins unverändert', () => {
     const { low, mid, high, duration, p } = frames(125, 160);
-    const grid = { t0: 0, period: p, beatsPerBar: 4 as const, barCount: 150, residualMs: 3, inlierShare: 1, downbeatConfidence: 0.9, phaseShiftMs: 0 };
+    const grid = { t0: 0, period: p, beatsPerBar: 4 as const, barCount: 150, residualMs: 3, inlierShare: 1, downbeatConfidence: 0.9, phaseShiftMs: 0, phaseAmbiguity: 0 };
     expect(chooseBarPhase(grid, low, mid, high, duration).changed).toBe(false);
   });
 });

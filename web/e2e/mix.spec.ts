@@ -168,6 +168,25 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   const before = await levelIn.textContent();
   await page.getByTestId("levels").getByRole("button", { name: /^Quieter / }).nth(1).click(); // leise Klick-Tracks stehen schon bei +6 dB
   await expect(levelIn).not.toHaveText(before ?? "");
+  // Raster unsicher (Board MixEditor10): Testtrack 1 hat zu wenige Beats auf dem Raster (inlierShare < 0,8),
+  // also Hinweis mit „Show nudge“ und CHECK BY EAR nur an Track 1
+  await expect(page.getByTestId("grid-hint")).toContainText("Ostkreuz Dub has a broken beat, so its grid might be off.");
+  await page.getByTestId("grid-hint").getByRole("button", { name: "Show nudge" }).click();
+  await expect(levels.getByTestId("check-by-ear-1")).toBeVisible();
+  await expect(levels.getByTestId("check-by-ear-2")).toHaveCount(0);
+  // Nudgen: 5-ms-Schritte, Summe oben, „Back to auto“
+  const nudgeIn = levels.getByTestId("nudge-2");
+  await expect(nudgeIn).toHaveText("0 ms");
+  await expect(levels.getByTestId("nudge-reset-2")).toHaveCount(0);
+  await levels.getByRole("button", { name: /^Nudge .* later$/ }).nth(1).click();
+  await expect(nudgeIn).toHaveText("+5 ms");
+  await expect(levels.getByTestId("level-sum-2")).toContainText("GRID +5 ms");
+  await levels.getByTestId("nudge-reset-2").click();
+  await expect(nudgeIn).toHaveText("0 ms");
+  await levels.getByRole("button", { name: /^Nudge .* earlier$/ }).nth(1).click();
+  await levels.getByRole("button", { name: /^Nudge .* earlier$/ }).nth(1).click();
+  await expect(nudgeIn).toHaveText("−10 ms");
+  await expect(page.getByTestId("shape-busy")).toHaveCount(0, { timeout: 60000 });
   await page.getByRole("button", { name: "8", exact: true }).click();
   await expect(page.getByTestId("shape-stat-2")).toHaveText("8 bars");
   await expect(page.getByTestId("shape-chip")).toHaveText("EDITED BY YOU");
@@ -193,6 +212,10 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("blend-1")).toContainText("8 BARS");
   await expect(page.getByTestId("blend-1")).toContainText("EDITED BY YOU");
   await expect(page.getByTestId("stat-2")).toHaveText("5EDITED");
+  // Nudge ist im Rezept gespeichert
+  await page.getByTestId("blend-1").click();
+  await page.getByTestId("levels").getByRole("button", { name: /Level and tempo/ }).click();
+  await expect(page.getByTestId("levels").getByTestId("nudge-2")).toHaveText("−10 ms");
 
   expect(big).toEqual([]);
 });

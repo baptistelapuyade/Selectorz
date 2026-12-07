@@ -12,7 +12,7 @@ function track(id: string, bpm: number, opts: Partial<PlanTrack> & { bars?: numb
     title: id,
     bpm,
     duration: t0 + bars * 4 * period + 1.5,
-    grid: { t0, period, beatsPerBar: 4, barCount: bars, residualMs: 3, inlierShare: 0.98, downbeatConfidence: 0.95, phaseShiftMs: 0 },
+    grid: { t0, period, beatsPerBar: 4, barCount: bars, residualMs: 3, inlierShare: 0.98, downbeatConfidence: 0.95, phaseShiftMs: 0, phaseAmbiguity: 0 },
     phraseBars: 8,
     phraseOffset: 0,
     introEndBar: 32,

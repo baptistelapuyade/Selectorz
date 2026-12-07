@@ -1,10 +1,10 @@
 "use client";
 // 03 Shape (Board MixEditor): ein Blend im Detail. Out/In verschieben, Länge, Stil, Raster, Hören in Schleife.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { gridOk } from "@/lib/mix/session";
 import type { Studio, StudioState } from "@/lib/mix/studio";
 import { usePosition } from "@/lib/mix/studio";
-import { barAmps, blendCards, clock, dim, editorWindow, GAIN_MAX, GAIN_MIN, gainLabel, tempoSuggestion, type PassTrack } from "@/lib/mix/firstpass";
+import { barAmps, blendCards, clock, dim, editorWindow, GAIN_MAX, GAIN_MIN, gainLabel, NUDGE_MAX_MS, NUDGE_STEP_MS, nudgeLabel, nudgeMs, PHASE_AMBIGUITY_MAX, tempoSuggestion, type PassTrack } from "@/lib/mix/firstpass";
 import { DotGrid } from "./dot-grid";
 import { TempoFix } from "./tempo-fix";
 
@@ -36,6 +36,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
   const [tempoOf, setTempoOf] = useState<number | null>(null);
   const [lvOpen, setLvOpen] = useState(false);
   const [trying, setTrying] = useState(false);
+  const levelsRef = useRef<HTMLElement>(null);
   const A = tracks[x.from];
   const B = tracks[x.to];
   const amps = useMemo(() => s.analyses.map((a) => barAmps(a.bars)), [s.analyses]);
@@ -93,7 +94,10 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
   // Klick in eine Spur spielt ab dort (wichtig, um eine Stelle immer wieder zu hören)
   const pick = (f: number) => { if (s.phase === "ready") void studio.playFrom(ws + f * (we - ws)); };
   const ruler = Array.from({ length: 12 }, (_, i) => clock(ws + (i * (we - ws)) / 12, false));
-  const unsure = [x.from, x.to].filter((i) => !gridOk(s.analyses[i]));
+  // Raster unsicher: Tempo wackelt oder zwei fast gleich starke Kick-Lagen (gebrochener Beat, Bass zwischen den Kicks)
+  const unsure = [x.from, x.to].filter((i) => !gridOk(s.analyses[i]) || (s.analyses[i].grid.phaseAmbiguity ?? 0) > PHASE_AMBIGUITY_MAX);
+  const nudge = (i: number) => nudgeMs(recipe.tracks[i].gridShiftBeats, s.analyses[i].grid.period);
+  const showNudge = () => { setLvOpen(true); requestAnimationFrame(() => levelsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); };
   const lpStart = Math.max(ws, x.start - 8 * bar);
   const lpEnd = Math.min(we, x.end + 8 * bar);
   const toggle = (on: boolean) => (on ? "bg-ink text-bg" : "bg-transparent text-ink");
@@ -195,6 +199,16 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
         </p>
       )}
 
+      {unsure.length > 0 && (
+        <p role="status" className="flex flex-wrap items-center gap-3 rounded-[6px] border-[1.5px] border-error-border bg-surface px-4 py-3 text-[15px] font-semibold" data-testid="grid-hint">
+          <span aria-hidden className="grid-alert" />
+          {unsure.length === 1
+            ? `${tracks[unsure[0]].title} has a broken beat, so its grid might be off. Listen: if the kicks flam, nudge it below.`
+            : `${tracks[unsure[0]].title} and ${tracks[unsure[1]].title} have broken beats, so their grids might be off. Listen: if the kicks flam, nudge them below.`}
+          <button type="button" onClick={showNudge} className="ml-auto text-[14px] font-semibold underline underline-offset-[3px]">Show nudge</button>
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-3">
         <section className="flex flex-[1_1_300px] flex-col gap-3 rounded-[6px] border border-line bg-surface p-4">
           <h2 className="text-[16px] font-semibold">Move</h2>
@@ -240,7 +254,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
         </section>
       </div>
 
-      <section className="flex flex-col rounded-[6px] border border-line bg-surface" data-testid="levels">
+      <section ref={levelsRef} className="flex scroll-mt-6 flex-col rounded-[6px] border border-line bg-surface" data-testid="levels">
         <button type="button" onClick={() => { setLvOpen(!lvOpen); setTempoOf(null); }} aria-expanded={lvOpen} className="flex min-h-16 flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-3 text-left">
           <span className="flex flex-[1_1_260px] flex-col gap-0.5">
             <span className="text-[16px] font-semibold">Level and tempo</span>
@@ -250,7 +264,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
             {[x.from, x.to].map((i) => (
               <span key={i} className="flex items-center gap-2 font-mono text-[10px] tracking-[0.08em] text-ink" data-testid={`level-sum-${i + 1}`}>
                 <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: tracks[i].color }} />
-                {i === x.from ? "OUT" : "IN"} · {gainLabel(recipe.tracks[i].gainDb)} · {s.analyses[i].bpm.toFixed(1)} BPM{s.detected[i] != null && " · SET BY YOU"}
+                {i === x.from ? "OUT" : "IN"} · {gainLabel(recipe.tracks[i].gainDb)} · {s.analyses[i].bpm.toFixed(1)} BPM{s.detected[i] != null && " · SET BY YOU"} · GRID {nudgeLabel(nudge(i))}
               </span>
             ))}
           </span>
@@ -288,6 +302,18 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
                         </span>
                       )}
                       <button type="button" onClick={() => setTempoOf(tempoOf === i ? null : i)} aria-expanded={tempoOf === i} className="ml-auto h-10 rounded-full border-[1.5px] border-ink bg-surface px-4 text-[14px] font-semibold">Fix tempo</button>
+                    </div>
+                    <div className={`flex min-h-[72px] flex-[1_1_280px] flex-wrap items-center gap-x-3 gap-y-2 rounded-[6px] bg-bg px-4 py-3 ${unsure.includes(i) ? "shadow-[inset_0_0_0_1.5px_var(--color-error-border)]" : ""}`} data-testid={`grid-${i + 1}`}>
+                      <span className="w-[52px] font-mono text-[10px] tracking-[0.08em] text-ink-3">GRID</span>
+                      <button type="button" aria-label={`Nudge ${tr.title} earlier`} disabled={nudge(i) <= -NUDGE_MAX_MS} onClick={() => void run(studio.setNudge(i, nudge(i) - NUDGE_STEP_MS))} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[14px] font-semibold disabled:opacity-40">◀</button>
+                      <span className="min-w-[72px] text-center text-[17px] font-extrabold tabular-nums" data-testid={`nudge-${i + 1}`}>{nudgeLabel(nudge(i))}</span>
+                      <button type="button" aria-label={`Nudge ${tr.title} later`} disabled={nudge(i) >= NUDGE_MAX_MS} onClick={() => void run(studio.setNudge(i, nudge(i) + NUDGE_STEP_MS))} className="h-10 w-10 rounded-full border-[1.5px] border-ink bg-surface text-[14px] font-semibold disabled:opacity-40">▶</button>
+                      {unsure.includes(i) && (
+                        <span className="flex h-[22px] items-center gap-1.5 rounded-full bg-ink px-2 font-mono text-[10px] tracking-[0.08em] text-bg" data-testid={`check-by-ear-${i + 1}`}>
+                          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-error-border shadow-[0_0_6px_1px_rgba(180,50,26,0.8)]" />CHECK BY EAR
+                        </span>
+                      )}
+                      {nudge(i) !== 0 && <button type="button" onClick={() => void run(studio.setNudge(i, 0))} className="ml-auto text-[13px] font-semibold underline underline-offset-[3px]" data-testid={`nudge-reset-${i + 1}`}>Back to auto</button>}
                     </div>
                   </div>
                   {tempoOf === i && (

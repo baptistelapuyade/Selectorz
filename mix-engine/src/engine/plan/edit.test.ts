@@ -7,7 +7,7 @@ function track(id: string, bpm: number, bars = 192): PlanTrack {
   const period = 60 / bpm;
   return {
     id, title: id, bpm, duration: 0.1 + bars * 4 * period + 1,
-    grid: { t0: 0.1, period, beatsPerBar: 4, barCount: bars, residualMs: 2, inlierShare: 0.99, downbeatConfidence: 0.9, phaseShiftMs: 0 },
+    grid: { t0: 0.1, period, beatsPerBar: 4, barCount: bars, residualMs: 2, inlierShare: 0.99, downbeatConfidence: 0.9, phaseShiftMs: 0, phaseAmbiguity: 0 },
     phraseBars: 8, phraseOffset: 0, introEndBar: 32, outroStartBar: bars - 32, loudness: -9,
   };
 }
