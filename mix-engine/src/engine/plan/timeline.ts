@@ -2,6 +2,7 @@
 // Das Rezept enthält nur Entscheidungen (Takte, Längen, Tempo); alle Zeiten werden hier
 // abgeleitet, damit der Editor später nur das Rezept verändern muss.
 import type { Envelope, MixRecipe, Timeline, TimelineTrack, TimelineTransition } from '../types';
+import { scanKick } from '../analyze/kick';
 import type { PlanTrack } from './plan';
 
 export const BASS_CUT_DB = -40;
@@ -12,6 +13,40 @@ const CUT_FADE_S = 0.01;
 /** Taktzeit im Original unter Berücksichtigung der Raster-Korrektur. */
 export function sourceBarTime(t: PlanTrack, gridShiftBeats: number, bar: number): number {
   return t.grid.t0 + gridShiftBeats * t.grid.period + bar * 4 * t.grid.period;
+}
+
+/** Mindestens so viele Takte werden für die Ausrichtung angeschaut (auch bei Quick und Cut). */
+const ALIGN_MIN_BARS = 8;
+/** So deutlich muss sich die Kick abheben (beste Lage / Median), sonst keine Korrektur.
+ *  Echte Tracks mit Kick: 3–300; Breakdowns und Rauschen: höchstens 2,7 (Messreihe 7.12.). */
+const ALIGN_CONTRAST = 3;
+
+/**
+ * Ausrichtung im Übergang (Engine-Schritt 2, PO 7.12.): Wo liegen die Kicks von A und von B in den
+ * Takten, in denen beide laufen? B wird so verschoben, dass seine Kicks in der Mix-Zeit auf denen von A
+ * liegen. Misst damit genau, was man hört, statt sich auf die Feinlage jedes Tracks allein zu verlassen.
+ * Ergebnis in Beats von B (0, wenn Kurven fehlen oder keine klare Kick zu finden ist).
+ */
+export function alignIncoming(
+  a: PlanTrack, effA: number, outBar: number, strA: number,
+  b: PlanTrack, effB: number, inBar: number, strB: number,
+  bars: number,
+): number {
+  const ka = a.raw?.kick, kb = b.raw?.kick;
+  if (!ka || !kb) return 0;
+  const n = Math.max(ALIGN_MIN_BARS, bars);
+  const scan = (t: PlanTrack, k: NonNullable<typeof ka>, eff: number, bar: number) => {
+    const grid = { t0: t.grid.t0 + eff * t.grid.period, period: t.grid.period };
+    const from = sourceBarTime(t, eff, bar);
+    return scanKick(k, grid, from, from + n * 4 * t.grid.period - 1e-6, Math.min(0.1, 0.2 * t.grid.period));
+  };
+  const sa = scan(a, ka, effA, outBar);
+  const sb = scan(b, kb, effB, inBar);
+  if (sa.beats < 16 || sb.beats < 16 || !(sa.contrast >= ALIGN_CONTRAST) || !(sb.contrast >= ALIGN_CONTRAST)) return 0;
+  // Kick von A liegt in der Mix-Zeit bei sa.shift·strA nach dem Beat; B soll dort auch liegen
+  const max = Math.min(0.1, 0.2 * b.grid.period);
+  const delta = Math.max(-max, Math.min(max, sb.shift - (sa.shift * strA) / strB));
+  return delta / b.grid.period;
 }
 
 function fadeIn(from: number, to: number): Envelope {
@@ -53,6 +88,7 @@ export function resolveTimeline(recipe: MixRecipe, analyses: PlanTrack[]): Timel
     mixStart: 0,
     mixEnd: 0,
     gainDb: rt.gainDb,
+    alignBeats: 0,
     fader: [],
     lowShelfDb: [],
   }));
@@ -69,15 +105,17 @@ export function resolveTimeline(recipe: MixRecipe, analyses: PlanTrack[]): Timel
 
     if (tOut && i + 1 < tracks.length) {
       const next = tracks[i + 1];
-      const outSrc = sourceBarTime(src[i], recipe.tracks[i].gridShiftBeats, tOut.outBar);
+      const effA = recipe.tracks[i].gridShiftBeats + tr.alignBeats;
+      const outSrc = sourceBarTime(src[i], effA, tOut.outBar);
       const start = mixAt(outSrc);
-      const inSrc = sourceBarTime(src[i + 1], recipe.tracks[i + 1].gridShiftBeats, tOut.inBar);
+      next.alignBeats = alignIncoming(src[i], effA, tOut.outBar, tr.stretch, src[i + 1], recipe.tracks[i + 1].gridShiftBeats, tOut.inBar, next.stretch, tOut.bars);
+      const inSrc = sourceBarTime(src[i + 1], recipe.tracks[i + 1].gridShiftBeats + next.alignBeats, tOut.inBar);
       next.sourceStart = Math.max(0, inSrc);
       // Falls der In-Takt vor dem Dateianfang läge: Mix-Start entsprechend verschieben
       next.mixStart = start + (next.sourceStart - inSrc) * next.stretch;
       const end = start + tOut.bars * barSec;
       const bassSwap = start + tOut.bassSwapBar * barSec;
-      tr.sourceEnd = Math.min(src[i].duration, sourceBarTime(src[i], recipe.tracks[i].gridShiftBeats, tOut.outBar + tOut.bars));
+      tr.sourceEnd = Math.min(src[i].duration, sourceBarTime(src[i], effA, tOut.outBar + tOut.bars));
       tr.mixEnd = Math.min(end, mixAt(tr.sourceEnd));
       transitions.push({
         index: transitions.length,
@@ -145,5 +183,5 @@ export function evalEnvelope(env: Envelope, t: number): number {
 export function mixTimeOfBar(tl: Timeline, recipe: MixRecipe, analyses: PlanTrack[], trackIndex: number, bar: number): number {
   const a = analyses.find((x) => x.id === recipe.tracks[trackIndex].id)!;
   const tr = tl.tracks[trackIndex];
-  return tr.mixStart + (sourceBarTime(a, recipe.tracks[trackIndex].gridShiftBeats, bar) - tr.sourceStart) * tr.stretch;
+  return tr.mixStart + (sourceBarTime(a, recipe.tracks[trackIndex].gridShiftBeats + (tr.alignBeats ?? 0), bar) - tr.sourceStart) * tr.stretch;
 }

@@ -4,7 +4,7 @@ import { ENGINE_VERSION, type MasterTempoMode, type MixRecipe, type RecipeTransi
 
 export type PlanTrack = Pick<
   TrackAnalysis,
-  'id' | 'title' | 'bpm' | 'duration' | 'grid' | 'phraseBars' | 'phraseOffset' | 'introEndBar' | 'outroStartBar' | 'loudness'
+  'id' | 'title' | 'bpm' | 'duration' | 'grid' | 'phraseBars' | 'phraseOffset' | 'introEndBar' | 'outroStartBar' | 'loudness' | 'raw'
 >;
 
 export interface PlanOptions {
