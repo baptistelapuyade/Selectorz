@@ -168,9 +168,13 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   const before = await levelIn.textContent();
   await page.getByTestId("levels").getByRole("button", { name: /^Quieter / }).nth(1).click(); // leise Klick-Tracks stehen schon bei +6 dB
   await expect(levelIn).not.toHaveText(before ?? "");
-  // Raster nudgen (Board MixEditor10): 5-ms-Schritte, Summe oben, „Back to auto“; saubere Klick-Tracks: kein Hinweis
-  await expect(page.getByTestId("grid-hint")).toHaveCount(0);
+  // Raster unsicher (Board MixEditor10): Testtrack 1 hat zu wenige Beats auf dem Raster (inlierShare < 0,8),
+  // also Hinweis mit „Show nudge“ und CHECK BY EAR nur an Track 1
+  await expect(page.getByTestId("grid-hint")).toContainText("Ostkreuz Dub has a broken beat, so its grid might be off.");
+  await page.getByTestId("grid-hint").getByRole("button", { name: "Show nudge" }).click();
+  await expect(levels.getByTestId("check-by-ear-1")).toBeVisible();
   await expect(levels.getByTestId("check-by-ear-2")).toHaveCount(0);
+  // Nudgen: 5-ms-Schritte, Summe oben, „Back to auto“
   const nudgeIn = levels.getByTestId("nudge-2");
   await expect(nudgeIn).toHaveText("0 ms");
   await expect(levels.getByTestId("nudge-reset-2")).toHaveCount(0);
