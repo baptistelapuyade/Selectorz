@@ -12,6 +12,8 @@ export type MixView = {
   recipe_version: number;
   length_s: number | null;
   link: string | null;
+  note?: string | null;
+  sent_at?: string | null;
   tracks_asked: boolean;
   tracks_sent: boolean;
   tracks_asked_at: string | null;

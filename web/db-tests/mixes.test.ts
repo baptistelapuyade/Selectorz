@@ -183,6 +183,16 @@ describe("Automix: Pressen, privater Link, Freigabe", () => {
     await expectError(save(a, m, { x: 1 }, (await view(a, c)).recipe_version), /locked/);
   });
 
+  it("X16: „Send to Kofi“ aus zwei Tabs gleichzeitig: genau ein Versand, eine Mail (PR 5, Kriterium 5)", async () => {
+    const { a, c } = await setup();
+    const m = await start(a, c);
+    await press(a, m);
+    const r = await Promise.all([send(a, m), send(a, m)]);
+    expect(r).toEqual(["sent", "sent"]);
+    expect((await events(m)).filter((e) => e.kind === "mix_sent")).toHaveLength(1);
+    expect((await view(a, c)).sent_at).toBeTruthy();
+  });
+
   it("X5: vor Kofis Ja nirgends öffentlich; danach auf Selection-Seite und beiden Profilen (AM-15, AM-16)", async () => {
     const { a, b, c, ha, hb } = await setup();
     const m = await start(a, c);

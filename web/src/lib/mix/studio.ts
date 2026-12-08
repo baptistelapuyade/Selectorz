@@ -303,6 +303,40 @@ class Studio {
     return null;
   }
 
+  // ───────── Pressen (04, Board SigPressDesk2) ─────────
+  /**
+   * Rendert den ganzen Mix aus demselben Graphen wie die Vorschau (AM-09) in eine Datei. Abschnittsweise,
+   * damit nie der ganze Mix als Float32 im Speicher liegt. Audio bleibt im Browser (AM-03).
+   * onStage: beats (Strecken fertig werden lassen), blends (Abschnitte rendern), file (kodieren).
+   */
+  async press(format: "mp3" | "wav", onStage: (stage: "beats" | "blends" | "file", fraction: number) => void): Promise<Blob> {
+    this.pause();
+    this.stopLoop();
+    if (this.saveTimer) { clearTimeout(this.saveTimer); await this.flush(); }
+    // 01 Lining up beats: eventuell laufendes Strecken abwarten
+    while (this.state.busy || this.state.phase === "stretching") {
+      onStage("beats", this.state.stretchTotal ? this.state.stretched / this.state.stretchTotal : 0);
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    if (this.state.phase !== "ready" || !this.state.timeline) throw new Error(this.state.error ?? "not_ready");
+    onStage("beats", 1);
+    const E = await loadEngine();
+    const tl = this.state.timeline;
+    const sr = E.MIX_SAMPLE_RATE;
+    const sink = format === "mp3" ? new E.Mp3Writer(sr, 2, 320) : new E.WavWriter(sr, 2, Math.round(tl.duration * sr));
+    onStage("blends", 0);
+    await E.renderMix(tl, this.media, {
+      sampleRate: sr,
+      sectionSec: 30,
+      prerollSec: 2,
+      onSection: async (chunk, k, count) => { await sink.push(chunk); onStage("blends", (k + 1) / count); },
+    });
+    onStage("file", 0);
+    const blob = await sink.finish();
+    onStage("file", 1);
+    return blob;
+  }
+
   // ───────── Speichern (gedrosselt) ─────────
   private queueSave() {
     if (this.saveTimer) clearTimeout(this.saveTimer);

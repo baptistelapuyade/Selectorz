@@ -159,6 +159,13 @@ body {
 }
 .nudge-arrow { transition: transform var(--motion-fast) var(--ease-out); }
 
+/* 04 Press it (Board SigPressDesk2): Rillen der Platte, Ring leuchtet einmal in beiden Farben, Haupt-Aktion glimmt */
+.press-disc { background: repeating-radial-gradient(circle, var(--color-night-surface) 0 2px, var(--color-night-bg) 3px 5px); }
+@keyframes press-glow { 0% { box-shadow: none; } 40%, 70% { box-shadow: -10px 0 40px color-mix(in srgb, var(--glow-a) 60%, transparent), 10px 0 40px color-mix(in srgb, var(--glow-b) 50%, transparent); } 100% { box-shadow: none; } }
+.press-glow { animation: press-glow 1.8s var(--ease-out) both; }
+.press-cta { box-shadow: -6px 0 22px color-mix(in srgb, var(--color-lila) 45%, transparent), 6px 0 22px color-mix(in srgb, var(--color-orange) 35%, transparent); }
+@media (prefers-reduced-motion: reduce) { .press-glow { animation: none; } }
+
 /* 03 Sheet (mobil von unten) und Panel (Desktop von rechts); Hintergrund blendet ein */
 @keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }

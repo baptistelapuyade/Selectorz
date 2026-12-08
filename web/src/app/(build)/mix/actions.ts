@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { sendMail } from "@/lib/mail";
+import { checkLink, type LinkCheck } from "@/lib/mix/link-check";
+import { linkService, tidyLink } from "@/lib/mix/press";
 import { mixMail } from "@/lib/mix-mail";
 import { processNotifications } from "@/lib/notify";
 import { siteOrigin } from "@/lib/site-origin";
@@ -20,6 +22,9 @@ const ERRORS: Record<string, string> = {
   stale: "This mix changed in another tab. Reload to pick up the latest version.",
   too_big: "This mix is too big to save.",
   already_reminded: "You already sent the one reminder.",
+  bad_link: "That's not a SoundCloud or Mixcloud link.",
+  not_pressed: "Press the mix first, then send it.",
+  bad_press: "Something went wrong while pressing. Press it again.",
 };
 
 function fail(message: string | undefined): Fail {
@@ -91,4 +96,32 @@ export async function saveRecipe(mixId: string, recipe: unknown, version: number
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_recipe", { p_mix: mixId, p_recipe: recipe, p_version: version });
   return error ? fail(error.message) : { ok: true, version: Number(data) };
+}
+
+// 04 Press it: gepresst (Länge und Sprungmarken, kein Audio). Nach „Ask for a change“ fällt der alte Link weg.
+export async function markPressed(mix: string, lengthS: number, cues: number[]) {
+  if (!isId(mix) || !Number.isInteger(lengthS) || !Array.isArray(cues) || cues.length !== 6 || !cues.every(Number.isInteger)) return fail("bad_press");
+  return call("mark_pressed", { p_mix: mix, p_length_s: lengthS, p_cues: cues });
+}
+
+// „Paste the private link“: Form prüfen und fragen, ob er ohne Login spielt (oEmbed der Plattform)
+export async function checkMixLink(raw: string): Promise<LinkCheck & { url: string }> {
+  const url = tidyLink(String(raw ?? "")).slice(0, 300);
+  const service = linkService(url);
+  if (!service) return { ok: false, reason: "format", service: null, url };
+  // Attrappe für Tests (OEMBED_FAKE=1, wie beim Start der Kette): spielt, außer „blocked“ steht im Link
+  if (process.env.OEMBED_FAKE === "1") return url.includes("blocked") ? { ok: false, reason: "blocked", service, url } : { ok: true, service, url };
+  return { ...(await checkLink(url)), url };
+}
+
+// „Send to Kofi“: Link und optionale Notiz; die Datenbank prüft den Link noch einmal
+export async function sendMix(mix: string, link: string, note: string): Promise<{ ok: true; state: string } | Fail> {
+  if (!isId(mix)) return fail("not_allowed");
+  const url = tidyLink(String(link ?? "")).slice(0, 300);
+  if (!linkService(url)) return fail("bad_link");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("send_mix", { p_mix: mix, p_link: url, p_note: String(note ?? "").slice(0, 500) });
+  if (error) return fail(error.message);
+  // Mail an Kofi („Luma pressed your chain“) kommt mit Schritt 6 zusammen mit seiner Seite
+  return { ok: true, state: String(data) };
 }
