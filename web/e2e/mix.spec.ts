@@ -28,7 +28,7 @@ async function setup(page: Page, browser: import("@playwright/test").Browser, in
 test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“, Dateien zuordnen und lesen, ohne Upload", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "Mixen nur am Laptop; das Handy hat A2");
   test.setTimeout(900_000);
-  const { kofi, chain } = await setup(page, browser, info);
+  const { kofi, kofiMail, luma, chain } = await setup(page, browser, info);
 
   // Kein Audio verlässt den Browser: keine größere Anfrage an irgendeinen Server (AM-03)
   const big: string[] = [];
@@ -255,6 +255,60 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("row-send")).toContainText("Sent today");
   await expect(page.getByTestId("row-send")).toContainText("Waiting");
   await expect(page.getByTestId("row-upload")).toContainText("SoundCloud · private link added");
+
+  // PR 6: Kofi hört, wünscht eine Änderung bei Blend 3, Luma presst neu, Kofi gibt frei (Boards KofiApprove3 bis KofiLive2)
+  const sentMail = await waitForMail(kofiMail, /^Luma pressed your chain into a mix$/);
+  expect(sentMail.text).toContain(`/mix/${chain}/listen`);
+  expect(sentMail.text).toContain("Blend 1 got short");
+  await kofi.goto(`/mix/${chain}/listen`);
+  await expect(kofi.getByRole("heading", { name: "Luma pressed your chain." })).toBeVisible();
+  await expect(kofi.getByTestId("mix-list").filter({ visible: true })).toContainText("BLEND 3");
+  await expect(kofi.getByTestId("mix-embed")).toHaveCount(0); // Player lädt erst nach dem Tippen
+  await kofi.screenshot({ path: `test-results/abnahme/${info.project.name}-kofi-01-approve.png`, fullPage: true });
+  await kofi.getByRole("button", { name: "Ask for a change" }).click();
+  await expect(kofi.getByRole("heading", { name: "What should Luma change?" })).toBeVisible();
+  await kofi.getByTestId("pick-blend-3").filter({ visible: true }).click();
+  await kofi.getByRole("radio", { name: /Shorter/ }).click();
+  await kofi.getByLabel(/^Note/).filter({ visible: true }).fill("Start it after the vocal.");
+  await expect(kofi.getByText("Blend 3 · Shorter").filter({ visible: true }).first()).toBeVisible();
+  await kofi.getByRole("button", { name: /^Send to Luma/ }).click();
+  await expect(kofi.getByRole("heading", { name: "Sent to Luma." })).toBeVisible();
+  await kofi.reload();
+  await expect(kofi.getByRole("heading", { name: "Sent to Luma." })).toBeVisible();
+
+  const changeMail = await waitForMail(luma.email, /^Kofi asked for one change$/);
+  expect(changeMail.text).toContain(`/mix/${chain}?fix=3`);
+  expect(changeMail.text).toContain("Start it after the vocal.");
+  await page.goto(`/mix/${chain}?fix=3`);
+  await expect(page.getByText("Kofi asked: Blend 3, shorter.")).toBeVisible();
+  await page.getByTestId("files").setInputFiles(six);
+  for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 120_000 });
+  await page.getByRole("button", { name: "Shape blend 3" }).click();
+  await expect(page).toHaveURL(/step=shape&blend=3/, { timeout: 300_000 });
+  await expect(page.getByText("Kofi asked: Blend 3, shorter.")).toBeVisible();
+  await page.getByRole("button", { name: /All blends/ }).click();
+  await page.getByRole("button", { name: /Press it/ }).click();
+  await expect(page.getByTestId("press")).toHaveAttribute("data-stage", "done", { timeout: 300_000 });
+  await page.getByTestId("row-upload").getByRole("button", { name: /Start/ }).click();
+  await page.getByTestId("panel-upload").getByLabel(/private link/i).fill("https://soundcloud.com/lumareyes/slow-sunday-v2/s-AbC123");
+  await page.getByTestId("panel-upload").getByLabel(/private link/i).press("Enter");
+  await page.getByTestId("panel-send").getByRole("button", { name: /^Send to/ }).click();
+  await expect(page.getByTestId("row-send")).toContainText("Sent today");
+
+  const againMail = await waitForMail(kofiMail, /^Luma changed blend 3 in Slow Sunday$/);
+  expect(againMail.text).toContain(`/mix/${chain}/listen`);
+  await kofi.goto(`/mix/${chain}/listen`);
+  await expect(kofi.getByRole("heading", { name: "Luma changed blend 3." })).toBeVisible();
+  await expect(kofi.getByTestId("blend-row-3").filter({ visible: true }).first()).toContainText("CHANGED");
+  await kofi.getByTestId("approve").filter({ visible: true }).dblclick(); // Doppelklick ergibt eine Freigabe
+  await expect(kofi.getByRole("heading", { name: "It’s out. On both pages." })).toBeVisible();
+  await kofi.screenshot({ path: `test-results/abnahme/${info.project.name}-kofi-05-live.png`, fullPage: true });
+  await kofi.getByRole("button", { name: "Take it off my page" }).click();
+  await expect(kofi.getByRole("button", { name: "Put it back" })).toBeVisible();
+
+  await waitForMail(luma.email, /^Kofi approved Slow Sunday$/);
+  // Genau eine Freigabe-Mail trotz Doppelklick
+  expect((await (await import("./mailpit")).mailsTo(luma.email)).filter((m) => /approved/.test(m.Subject))).toHaveLength(1);
 
   expect(big).toEqual([]);
 });

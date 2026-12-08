@@ -1,6 +1,6 @@
 // Nur auf dem Server verwenden (Generalschlüssel).
 import { chainMail, type MailEvent } from "@/lib/chain-mail";
-import { mixMail } from "@/lib/mix-mail";
+import { mixMail, type MixMailKind, type MixMailMix } from "@/lib/mix-mail";
 import { sendMail } from "@/lib/mail";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -20,13 +20,13 @@ export async function processNotifications(limit = 20): Promise<{ sent: number; 
   let sent = 0, failed = 0;
   for (const e of data as MailEvent[]) {
     const kind = e.kind as string;
-    // Weitere Mix-Mails bekommen ihre Vorlagen mit Schritt 5. Bis dahin erzeugt keine Oberfläche solche Ereignisse.
-    if (kind.startsWith("mix_") && kind !== "mix_tracks_reminder") continue;
+    // Together (mix_together, mix_live) bekommt seine Mails mit Schritt 8
+    if (kind === "mix_together" || kind === "mix_live") continue;
     let ok = false;
     if (e.to) {
-      const mix = (e as unknown as { mix?: { tracks?: { title: string }[] } }).mix;
-      const m = kind === "mix_tracks_reminder"
-        ? mixMail("mix_tracks_reminder", { chain: e.chain, other: e.other?.name ?? "", me: "", tracks: mix?.tracks ?? [] }, SITE())
+      const mix = (e as unknown as { mix?: MixMailMix & { tracks?: { title: string }[] } }).mix;
+      const m = kind.startsWith("mix_")
+        ? mixMail(kind as MixMailKind, { chain: e.chain, other: e.other?.name ?? "", me: "", tracks: mix?.tracks ?? [], mix }, SITE())
         : chainMail(e, SITE());
       ok = await sendMail({ to: e.to, subject: m.subject, text: m.text, html: m.html, headers: m.headers, idempotencyKey: `chain-mail-${e.id}` });
     }
@@ -40,5 +40,7 @@ export async function processNotifications(limit = 20): Promise<{ sent: number; 
 export async function queueReminders(): Promise<number> {
   const admin = createAdminClient();
   const { data } = await admin.rpc("queue_reminders");
-  return (data as number | null) ?? 0;
+  // Mix: genau eine Erinnerung an Kofi, 3 Tage nach dem Senden (AM-26)
+  const { data: mixes } = await admin.rpc("queue_mix_reminders");
+  return ((data as number | null) ?? 0) + ((mixes as number | null) ?? 0);
 }

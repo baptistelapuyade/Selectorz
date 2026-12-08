@@ -21,7 +21,7 @@ const CIRC = 2 * Math.PI * 200;
 export type PressActions = { markPressed: typeof markPressed; checkMixLink: typeof checkMixLink; sendMix: typeof sendMix };
 const REAL: PressActions = { markPressed, checkMixLink, sendMix };
 
-export function Press({ studio, s, mix, tracks, title, pair, colors, other, chainId, onStep, actions = REAL }: {
+export function Press({ studio, s, mix, tracks, title, pair, colors, other, otherColor, chainId, onStep, actions = REAL }: {
   studio: Studio;
   s: StudioState;
   mix: MixView;
@@ -32,6 +32,8 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, chai
   colors: { A: string; B: string };
   /** Vorname der anderen Person */
   other: string;
+  /** Farbe der anderen Person (Hinweis „approved“) */
+  otherColor?: string;
   chainId: string;
   onStep: (n: 1 | 2 | 3) => void;
   actions?: PressActions;
@@ -76,7 +78,8 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, chai
             const takeOver = t.tracks.map((_, i) => (i === 0 ? 0 : t.transitions[i - 1].bassSwap));
             let state = mix.state;
             if (state !== "sent" && state !== "approved") {
-              const r = await actions.markPressed(mix.id, Math.max(1, Math.round(t.duration)), cuesFor(studio.state.positions, takeOver));
+              const len = Math.max(1, Math.round(t.duration));
+              const r = await actions.markPressed(mix.id, len, cuesFor(studio.state.positions, takeOver), t.transitions.map((x) => Math.min(len, Math.max(0, Math.round(x.start)))));
               if (!r.ok) return { error: r.error };
               state = "pressed";
             }
@@ -127,6 +130,9 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, chai
   };
 
   const sent = mixState === "sent" || mixState === "approved";
+  const approved = mixState === "approved";
+  const [copied, setCopied] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(selectionUrl(chainId)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* gesperrt */ } };
 
   return (
     <div className="flex flex-1 flex-col bg-night-bg text-night-t1">
@@ -174,10 +180,16 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, chai
           ) : (
             <>
               <div className="appear flex min-h-[150px] flex-col gap-3.5">
-                <span className="text-[72px] font-extrabold leading-[0.86] tracking-[-0.06em]">{mixState === "approved" ? `${other} approved.` : "Fresh off the press."}</span>
+                <span className="text-[72px] font-extrabold leading-[0.86] tracking-[-0.06em]">Fresh off the press.</span>
                 <span className="text-[15px] text-night-t2">{pressedLine(title, duration, tracks.length, blends)}</span>
               </div>
-              <div className="appear mt-[100px]">
+              {approved ? (
+                <span role="status" className="appear mt-[38px] flex items-center gap-2.5 rounded-[12px] bg-night-surface px-3.5 py-2.5 text-[13px]" style={{ boxShadow: `inset 3px 0 0 ${otherColor ?? colors.B}` }} data-testid="press-approved">
+                  <span className="h-2 w-2 flex-none rounded-full" style={{ background: otherColor ?? colors.B }} />
+                  <span><b>{other} approved.</b>&nbsp;{title} is live on both pages.</span>
+                </span>
+              ) : null}
+              <div className={`appear ${approved ? "mt-3" : "mt-[100px]"}`}>
                 <span className="block pb-2.5 font-mono text-[10px] tracking-[0.12em] text-night-t2">GET IT OUT THERE · STAYS HERE UNTIL YOU LEAVE</span>
                 <ul data-testid="press-actions">
                   <Row title="Download" sub={`MP3 320 · ${sizes.mp3} MB, or WAV · ${sizes.wav} MB`} testid="row-download">
@@ -186,7 +198,11 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, chai
                       <Pill onClick={() => void downloadWav()} done={got.wav} busy={wav !== null}>{wav !== null ? `WAV ${Math.round(wav * 100)} %` : "WAV"}</Pill>
                     </span>
                   </Row>
-                  <Row
+                  {approved && link ? (
+                    <Row title={`Make it public on ${SERVICE_NAME[link.service]}`} sub="It’s still private there. Flip it so plays count" testid="row-public">
+                      <a href={link.service === "soundcloud" ? "https://help.soundcloud.com/hc/en-us/articles/115003562388" : link.url} target="_blank" rel="noreferrer" className="flex h-[34px] items-center rounded-full border-[1.5px] border-ink-2 px-3.5 text-[13px] font-semibold">How</a>
+                    </Row>
+                  ) : <Row
                     title="Upload it privately"
                     testid="row-upload"
                     sub={!link ? "SoundCloud or Mixcloud, only people with the link hear it" : link.status === "ok" ? `${SERVICE_NAME[link.service]} · private link added` : `${SERVICE_NAME[link.service]} blocked the private upload`}
@@ -194,7 +210,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, chai
                     {!link ? <Primary onClick={() => setPanel("upload")}>Start</Primary>
                       : link.status === "ok" ? (sent ? <Done /> : <button type="button" onClick={() => setPanel("upload")} className="flex items-center gap-1.5 text-[13px] text-night-t2"><Tick />Done</button>)
                       : <Pill onClick={() => setPanel("upload")}>Fix</Pill>}
-                  </Row>
+                  </Row>}
                   <Row
                     title={`Send to ${other}`}
                     testid="row-send"
@@ -205,7 +221,9 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, chai
                       : link?.status === "ok" ? <Primary onClick={() => setPanel("send")}>Send</Primary> : null}
                   </Row>
                   <Row title="Make a story" sub={`Story card of the mix, @${other.toLowerCase()} tagged`} locked={`After ${other} approves`} />
-                  <Row title="Copy link" sub={selectionUrl(chainId).replace(/^https?:\/\//, "")} locked={`After ${other} approves`} />
+                  <Row title="Copy link" sub={selectionUrl(chainId).replace(/^https?:\/\//, "")} locked={approved ? undefined : `After ${other} approves`} testid="row-copy">
+                    {approved && <Pill onClick={() => void copy()} done={copied}>{copied ? "Copied" : "Copy"}</Pill>}
+                  </Row>
                 </ul>
               </div>
             </>

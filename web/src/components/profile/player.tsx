@@ -146,7 +146,7 @@ export function TrackRow({
 type SCWidget = { bind: (e: string, fn: () => void) => void; seekTo: (ms: number) => void };
 type SCApi = { Widget: ((el: HTMLIFrameElement) => SCWidget) & { Events: { READY: string; PLAY: string; PLAY_PROGRESS: string } } };
 let scLoad: Promise<SCApi | undefined> | null = null;
-function soundcloudApi(): Promise<SCApi | undefined> {
+export function soundcloudApi(): Promise<SCApi | undefined> {
   const w = window as unknown as { SC?: SCApi };
   if (w.SC?.Widget) return Promise.resolve(w.SC);
   scLoad ??= new Promise((resolve, reject) => {
