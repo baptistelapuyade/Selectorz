@@ -17,10 +17,12 @@ const HINTS = {
   cut: "A clean switch on the downbeat. No overlap.",
 } as const;
 
-export function Shape({ studio, s, tracks, index, onAll, names }: {
+export function Shape({ studio, s, tracks, index, onAll, names, change }: {
   studio: Studio;
   s: StudioState;
   tracks: PassTrack[];
+  /** Kofis Änderungswunsch für diesen Blend (Board MixStates5 Nr. 08) */
+  change?: React.ReactNode;
   index: number;
   onAll: () => void;
   /** Vorname je Rolle */
@@ -108,6 +110,7 @@ export function Shape({ studio, s, tracks, index, onAll, names }: {
   return (
     <main className="mx-auto hidden w-full max-w-[1440px] flex-col gap-6 px-12 pb-6 pt-4 md:flex" data-testid="shape" data-blend={index + 1}>
       <button type="button" onClick={onAll} className="self-start text-[14px] font-semibold">← All blends</button>
+      {change}
 
       <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
         <div className="flex flex-[999_1_480px] flex-col gap-3">

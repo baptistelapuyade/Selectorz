@@ -23,7 +23,7 @@ const Check = ({ s = 11 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="M5 12l5 5 9-10" /></svg>
 );
 
-export function Records({ chain, mix, email, site, onBuild, building = false, header: headerEl, flash, onTracksChanged }: { chain: Chain; mix: MixView; email: string; site: string; onBuild: () => void; building?: boolean; header: ReactNode; flash?: string; onTracksChanged: () => void }) {
+export function Records({ chain, mix, email, site, onBuild, building = false, header: headerEl, flash, onTracksChanged, banner }: { chain: Chain; mix: MixView; email: string; site: string; onBuild: () => void; building?: boolean; header: ReactNode; flash?: string; onTracksChanged: () => void; banner?: ReactNode }) {
   const people = chain.participants;
   const me = people.find((p) => p.me)!;
   const other = people.find((p) => !p.me)!;
@@ -267,6 +267,7 @@ export function Records({ chain, mix, email, site, onBuild, building = false, he
         data-testid="mix-records"
         data-live={live ? "1" : "0"}
       >
+        {banner && <div className="w-full">{banner}</div>}
         <div className="flex min-w-0 flex-[999_1_620px] flex-col">
           <p className="label-mono text-[11px] text-ink-3">STEP 01 · {title.toUpperCase()}</p>
           <h1 className="mt-3.5 text-[96px] font-extrabold leading-[0.86] tracking-[-0.055em]">Bring your<br />records.</h1>

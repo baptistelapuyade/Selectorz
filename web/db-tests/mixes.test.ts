@@ -255,6 +255,29 @@ describe("Automix: Pressen, privater Link, Freigabe", () => {
   });
 });
 
+describe("Automix: Kofis Seite (PR 6)", () => {
+  it("X17: Blend-Zeiten werden beim Pressen gespeichert und kommen in mix_view und der Mail zurück; ungültige abgelehnt", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c);
+    await expectError(rpc(a, "select public.mark_pressed($1, 1872, '{0,310,632,948,1265,1580}', '{300,2000}')", [m]), /bad_press/);
+    await rpc(a, "select public.mark_pressed($1, 1872, '{0,310,632,948,1265,1580}', '{298,620,935,1250,1566}')", [m]);
+    expect(await view(b, c)).toMatchObject({ state: "pressed", blends: [298, 620, 935, 1250, 1566], cues: [0, 310, 632, 948, 1265, 1580] });
+    await send(a, m);
+    const e = (await claim(m)).find((x) => x.kind === "mix_sent") as unknown as { mix: { blends: number[]; cues: number[] } };
+    expect(e.mix).toMatchObject({ blends: [298, 620, 935, 1250, 1566], cues: [0, 310, 632, 948, 1265, 1580] });
+  });
+
+  it("X18: Doppelklick auf „Approve the mix“ aus zwei Tabs: eine Freigabe, genau eine Mail an Luma", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c);
+    await press(a, m); await send(a, m);
+    const r = await Promise.allSettled([rpc(b, "select public.approve_mix($1)", [m]), rpc(b, "select public.approve_mix($1)", [m])]);
+    expect(r.filter((x) => x.status === "fulfilled").length).toBeGreaterThanOrEqual(1);
+    expect((await events(m)).filter((e) => e.kind === "mix_approved")).toHaveLength(1);
+    expect((await view(b, c)).state).toBe("approved");
+  });
+});
+
 describe("Automix: Together, back to back (AM-20 bis AM-24)", () => {
   it("X8: nur wer die Decks hat speichert; Frage, Hand over, Keep them, Pass the decks", async () => {
     const { a, b, c } = await setup();

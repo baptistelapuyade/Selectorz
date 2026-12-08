@@ -25,6 +25,8 @@ const ERRORS: Record<string, string> = {
   bad_link: "That's not a SoundCloud or Mixcloud link.",
   not_pressed: "Press the mix first, then send it.",
   bad_press: "Something went wrong while pressing. Press it again.",
+  not_sent: "This mix isn't waiting for your yes anymore. Reload to see where it stands.",
+  bad_blend: "Pick a blend first.",
 };
 
 function fail(message: string | undefined): Fail {
@@ -99,9 +101,10 @@ export async function saveRecipe(mixId: string, recipe: unknown, version: number
 }
 
 // 04 Press it: gepresst (Länge und Sprungmarken, kein Audio). Nach „Ask for a change“ fällt der alte Link weg.
-export async function markPressed(mix: string, lengthS: number, cues: number[]) {
+export async function markPressed(mix: string, lengthS: number, cues: number[], blends: number[]) {
   if (!isId(mix) || !Number.isInteger(lengthS) || !Array.isArray(cues) || cues.length !== 6 || !cues.every(Number.isInteger)) return fail("bad_press");
-  return call("mark_pressed", { p_mix: mix, p_length_s: lengthS, p_cues: cues });
+  if (!Array.isArray(blends) || blends.length > 5 || !blends.every((b) => Number.isInteger(b) && b >= 0 && b <= lengthS)) return fail("bad_press");
+  return call("mark_pressed", { p_mix: mix, p_length_s: lengthS, p_cues: cues, p_blends: blends });
 }
 
 // „Paste the private link“: Form prüfen und fragen, ob er ohne Login spielt (oEmbed der Plattform)
@@ -122,6 +125,27 @@ export async function sendMix(mix: string, link: string, note: string): Promise<
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("send_mix", { p_mix: mix, p_link: url, p_note: String(note ?? "").slice(0, 500) });
   if (error) return fail(error.message);
-  // Mail an Kofi („Luma pressed your chain“) kommt mit Schritt 6 zusammen mit seiner Seite
+  after(() => processNotifications());
   return { ok: true, state: String(data) };
+}
+
+// ───────── Kofi (Schritt 6): freigeben, Änderung wünschen, Link spielt nicht, von der eigenen Seite nehmen ─────────
+async function callAndMail(fn: string, args: Record<string, unknown>) {
+  const r = await call(fn, args);
+  if (r.ok) after(() => processNotifications());
+  return r;
+}
+export async function approveMix(mix: string) {
+  return isId(mix) ? callAndMail("approve_mix", { p_mix: mix }) : fail("not_allowed");
+}
+export async function requestMixChange(mix: string, blend: number, kind: string | null, note: string) {
+  if (!isId(mix) || !Number.isInteger(blend)) return fail("bad_blend");
+  const k = kind && ["shorter", "longer", "later", "earlier"].includes(kind) ? kind : null;
+  return callAndMail("request_mix_change", { p_mix: mix, p_blend: blend, p_kind: k, p_note: String(note ?? "").slice(0, 500) });
+}
+export async function reportMixLink(mix: string) {
+  return isId(mix) ? callAndMail("report_mix_link", { p_mix: mix }) : fail("not_allowed");
+}
+export async function hideMix(mix: string, hidden: boolean) {
+  return isId(mix) ? call("hide_mix", { p_mix: mix, p_hidden: !!hidden }) : fail("not_allowed");
 }

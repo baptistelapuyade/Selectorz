@@ -14,6 +14,12 @@ export type MixView = {
   link: string | null;
   note?: string | null;
   sent_at?: string | null;
+  approved_at?: string | null;
+  cues?: number[] | null;
+  blends?: number[] | null;
+  changed_blends?: number[];
+  last_change?: { blend: number; kind: "shorter" | "longer" | "later" | "earlier" | null; note: string | null; created_at: string } | null;
+  hidden_for_me?: boolean;
   tracks_asked: boolean;
   tracks_sent: boolean;
   tracks_asked_at: string | null;
@@ -24,6 +30,7 @@ export type MixView = {
 
 export const mixPath = (chain: string) => `/mix/${chain}`;
 export const askPath = (chain: string) => `/mix/${chain}/ask`;
+export const listenPath = (chain: string) => `/mix/${chain}/listen`;
 
 /** Nachricht für „Ask Kofi for his tracks“ (Board „Platten laden“), editierbar. */
 export function askMessage(o: { other: string; title: string; tracks: { position: number; title: string; artist: string }[]; url: string }) {
