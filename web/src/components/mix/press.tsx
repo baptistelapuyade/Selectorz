@@ -184,7 +184,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                 <span className="text-[15px] text-night-t2">{pressedLine(title, duration, tracks.length, blends)}</span>
               </div>
               {approved ? (
-                <span role="status" className="appear mt-[38px] flex items-center gap-2.5 rounded-xl bg-night-surface px-3.5 py-2.5 text-[13px]" style={{ boxShadow: `inset 3px 0 0 ${otherColor ?? colors.B}` }} data-testid="press-approved">
+                <span role="status" className="appear mt-[38px] flex items-center gap-2.5 rounded-[12px] bg-night-surface px-3.5 py-2.5 text-[13px]" style={{ boxShadow: `inset 3px 0 0 ${otherColor ?? colors.B}` }} data-testid="press-approved">
                   <span className="h-2 w-2 flex-none rounded-full" style={{ background: otherColor ?? colors.B }} />
                   <span><b>{other} approved.</b>&nbsp;{title} is live on both pages.</span>
                 </span>

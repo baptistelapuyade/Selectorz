@@ -75,25 +75,25 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
     : broken
       ? `${service} may have blocked it, or ${L} changed the link. Tell ${L} in one tap, a new link is quick. Nothing is public.`
       : changed.length
-        ? `Listen again: ${changed.length === 1 ? `blend ${changed[0]} is` : "the blends are"} new now. Approve it, or ask for one more change. Still not public.`
+        ? `Listen again: ${changed.length === 1 ? `blend ${changed[0]} is` : "the blends are"} ${changed.length === 1 && mix.last_change?.blend === changed[0] && mix.last_change.kind ? mix.last_change.kind : "new"} now. Approve it, or ask for one more change. Still not public.`
         : `Listen first, on ${L}’s private ${service} link. It goes public on both your pages only when you approve.`;
   const leadDesk = !sent && !broken && !changed.length ? `Listen first, on ${L}’s private ${service} link. It goes public on both your pages only when you say yes.` : lead;
   const mark = (n: number): string | null => (sent && asked?.blend === n ? "CHANGE ASKED" : changed.includes(n) ? "CHANGED" : null);
   const note = sent ? (asked?.note ? { who: "You", label: `YOUR NOTE TO ${L.toUpperCase()}`, text: asked.note, person: me } : null) : mix.note ? { who: L, label: "NOTE WITH THE MIX", text: mix.note, person: luma } : null;
 
   const actions = sent ? (
-    <Link href={selectionPath(chain.id)} className="ghost-btn">Back to the selection</Link>
+    <Link href={selectionPath(chain.id)} className="flex h-[50px] items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold md:h-[52px] md:px-[22px]">Back to the selection</Link>
   ) : broken ? (
     <>
-      <button type="button" className="cta-k" onClick={() => run("tell", () => reportMixLink(mix.id), () => setTold(true))} aria-busy={busy === "tell" || undefined} disabled={told}>
+      <button type="button" className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]" onClick={() => run("tell", () => reportMixLink(mix.id), () => setTold(true))} aria-busy={busy === "tell" || undefined} disabled={told}>
         {told ? `${L} knows. Thanks.` : `Tell ${L}`} {!told && <ArrowR />}
       </button>
       <span className="text-center text-[13px] leading-[1.4] text-ink-3 md:text-left">Heard it another way? You can still approve: <button type="button" onClick={() => void approve()} className="font-semibold text-ink underline underline-offset-[3px]">Approve without the player</button></span>
     </>
   ) : (
     <>
-      <button type="button" className="cta-k" onClick={() => void approve()} aria-busy={busy === "approve" || undefined} data-testid="approve">Approve the mix <ArrowR /></button>
-      <button type="button" className="ghost-btn" onClick={() => { setView("change"); setError(""); window.scrollTo({ top: 0 }); }}>Ask for a change</button>
+      <button type="button" className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]" onClick={() => void approve()} aria-busy={busy === "approve" || undefined} data-testid="approve">Approve the mix <ArrowR /></button>
+      <button type="button" className="flex h-[50px] items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold md:h-[52px] md:px-[22px]" onClick={() => { setView("change"); setError(""); window.scrollTo({ top: 0 }); }}>Ask for a change</button>
     </>
   );
 
@@ -101,7 +101,7 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
     <div className="flex flex-1 flex-col" data-testid="kofi-listen" data-view={view}>
       {/* ───────── Handy ───────── */}
       <div className="flex min-h-full flex-1 flex-col md:hidden">
-        <MobileHeader title={title} label={sent ? "MIX · CHANGE ASKED" : "MIX · FOR YOU"} back={selectionPath(chain.id)} />
+        <MobileHeader title={title} label="MIX · FOR YOU" back={selectionPath(chain.id)} />
         <section className="mx-4 mt-1 flex flex-col items-center gap-[18px] rounded-[18px] bg-night-bg px-[18px] pb-[18px] pt-[22px] text-night-t1">
           <Disc size={190} title={title} count={rows.length} pair={pair} colors={col} />
           {broken ? (
@@ -126,7 +126,7 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
 
       {/* ───────── Desktop ───────── */}
       <div className="hidden flex-1 flex-col md:flex">
-        <DeskHeader pair={pair} col={col} label={sent ? "MIX · CHANGE ASKED" : "MIX · FOR YOU"} />
+        <DeskHeader pair={pair} col={col} label="MIX · FOR YOU" />
         <main className="mx-auto grid w-full max-w-[1440px] grid-cols-[minmax(0,1fr)_560px] items-start gap-16 px-20 pb-10 pt-11">
           <div className="flex flex-col gap-[22px]">
             <SleeveWithDisc chain={chain} title={title} width={300} />
@@ -159,7 +159,7 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
               {error && <span role="alert" className="text-error-text">{error}</span>}
               {told && <span role="status">{L} gets an email to send a new link.</span>}
             </span>
-            <span className="flex items-center gap-3.5 [&>.cta-k]:order-2">{actions}</span>
+            <span className="flex items-center gap-3.5 [&>.kofi-cta]:order-2">{actions}</span>
           </div>
         </footer>
       </div>
@@ -244,7 +244,7 @@ function NoteCard({ who, text, person, color }: { who: string; label: string; te
 function MobileList({ ctx, mark, pick }: { ctx: Ctx; mark: (n: number) => string | null; pick?: number }) {
   return (
     <section className="mx-4 mt-6 flex flex-col gap-2 border-t-2 border-ink pt-3" data-testid="mix-list">
-      <span className="flex justify-between"><span className="text-[18px] font-semibold">In the mix</span><span className="font-mono text-[10px] tracking-[0.12em] text-ink-3">{ctx.rows.length} TRACKS · {Math.round(ctx.len / 60)} MIN</span></span>
+      <span className="flex justify-between"><span className="text-[18px] font-semibold">In the mix</span>{!pick && <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3">{ctx.rows.length} TRACKS · {Math.round(ctx.len / 60)} MIN</span>}</span>
       <ol>
         {ctx.rows.map((r) => (
           <li key={r.position} className="contents">
@@ -253,14 +253,18 @@ function MobileList({ ctx, mark, pick }: { ctx: Ctx; mark: (n: number) => string
               <span className="h-2 w-2 flex-none rounded-full" style={{ background: ctx.col[r.role] }} />
               <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{r.title} <span className="font-normal text-ink-3">· {r.artist}</span></span>
             </span>
-            {r.blend && (
+            {r.blend && (pick === r.blend.n ? (
+              <span className="-mx-2 my-0.5 flex h-[34px] items-center gap-2 rounded-lg bg-ink pl-[52px] text-bg" data-testid={`blend-row-${r.blend.n}`}>
+                <span className="font-mono text-[9px] tracking-[0.12em]">BLEND {r.blend.n} · CHANGE THIS</span>
+              </span>
+            ) : (
               <span className="flex h-[22px] items-center gap-2 pl-11" data-testid={`blend-row-${r.blend.n}`}>
-                <span className={`font-mono text-[9px] tracking-[0.12em] ${mark(r.blend.n) || pick === r.blend.n ? "font-semibold text-ink" : "text-ink-4"}`}>
-                  BLEND {r.blend.n}{pick === r.blend.n ? " · CHANGE THIS" : mark(r.blend.n) ? ` · ${mark(r.blend.n)}` : ""}
+                <span className={`font-mono text-[9px] tracking-[0.12em] ${mark(r.blend.n) ? "font-semibold text-ink" : "text-ink-4"}`}>
+                  BLEND {r.blend.n}{mark(r.blend.n) ? ` · ${mark(r.blend.n)}` : ""}
                 </span>
                 {mark(r.blend.n) === "CHANGED" && <span className="h-1.5 w-1.5 rounded-full bg-ink" />}
               </span>
-            )}
+            ))}
           </li>
         ))}
       </ol>
@@ -284,7 +288,7 @@ function DeskList({ ctx, mark, label, pick, pickKind, onBlend }: { ctx: Ctx; mar
               <span className="font-mono text-[10px] tracking-[0.12em] text-night-t3">{r.at ?? ""}</span>
             </span>
             {r.blend && (pick === r.blend.n ? (
-              <span className="-mx-2.5 my-1 flex items-center gap-3 rounded-xl bg-night-surface px-3.5 py-2.5 shadow-[inset_0_0_0_1.5px_var(--color-night-t1)]" data-testid={`blend-row-${r.blend.n}`}>
+              <span className="-mx-2.5 my-1 flex items-center gap-3 rounded-[12px] bg-night-surface px-3.5 py-2.5 shadow-[inset_0_0_0_1.5px_var(--color-night-t1)]" data-testid={`blend-row-${r.blend.n}`}>
                 <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-night-t1 text-ink"><Play size={11} /></span>
                 <span className="flex flex-1 flex-col gap-0.5">
                   <span className="font-mono text-[10px] tracking-[0.12em]">BLEND {r.blend.n}{r.blend.at ? ` · ${r.blend.at}` : ""} · YOUR PICK</span>
@@ -450,7 +454,7 @@ function ChangeView({ ctx, busy, error, onBack, onSend }: { ctx: Ctx; busy: bool
         </section>
         <MobileList ctx={ctx} mark={() => null} pick={blend ?? undefined} />
         <div className="mt-auto flex flex-col gap-2.5 border-t border-line px-4 pb-6 pt-[18px]">
-          <button type="button" className="cta-k" disabled={!blend} onClick={send} aria-busy={busy || undefined}>Send to {ctx.L} <ArrowR /></button>
+          <button type="button" className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]" disabled={!blend} onClick={send} aria-busy={busy || undefined}>Send to {ctx.L} <ArrowR /></button>
           <button type="button" onClick={onBack} className="text-center text-[14px] font-semibold underline underline-offset-[3px]">Cancel</button>
           {error && <p role="alert" className="text-center text-[13px] text-error-text">{error}</p>}
         </div>
@@ -471,7 +475,7 @@ function ChangeView({ ctx, busy, error, onBack, onSend }: { ctx: Ctx; busy: bool
                   <span className="flex flex-1 flex-col gap-[3px]"><span className="text-[18px] font-semibold">Blend {blend}{b?.at ? ` · ${b.at}` : ""}</span><span className="text-[13px] text-ink-3">{from?.title} into {to?.title}</span></span>
                   <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3">PLAYS 20 S BEFORE</span>
                 </span>
-                <div className="relative h-24 overflow-hidden rounded-xl bg-surface-sunken" aria-hidden>
+                <div className="relative h-24 overflow-hidden rounded-[12px] bg-surface-sunken" aria-hidden>
                   {bars.map((x, i) => <span key={`a${i}`} className="absolute w-[5px] rounded-[3px]" style={{ left: `${x.x}%`, top: (96 - x.h) / 2 - 6, height: x.h, background: ctx.col[from?.role ?? "A"], opacity: x.x < 30 ? 1 : Math.max(0.15, 1 - (x.x - 30) / 50) }} />)}
                   {bars.map((x, i) => <span key={`b${i}`} className="absolute w-[5px] rounded-[3px] mix-blend-multiply" style={{ left: `${x.x + 1}%`, top: (96 - x.h) / 2 + 2, height: Math.max(14, x.h - 8), background: ctx.col[to?.role ?? "B"], opacity: x.x < 30 ? 0.15 : Math.min(1, 0.15 + (x.x - 30) / 50) }} />)}
                   <span className="absolute inset-y-0 left-[30%] w-1/2 border-x-[1.5px] border-dashed border-ink bg-ink/[0.04]" />
@@ -490,10 +494,10 @@ function ChangeView({ ctx, busy, error, onBack, onSend }: { ctx: Ctx; busy: bool
           <div className="flex flex-col gap-[18px]">
             <DeskList ctx={ctx} mark={() => null} label={blend ? `BLEND ${blend} MARKED` : `${ctx.rows.length} TRACKS · ${ctx.blends.length} BLENDS`} pick={blend ?? undefined} pickKind={kind} onBlend={setBlend} />
             {summary && (
-              <span className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-[18px]">
+              <span className="flex items-center gap-3 rounded-[14px] border border-line bg-surface px-[18px] py-4">
                 <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3">{ctx.L.toUpperCase()} GETS</span>
-                <span className="text-[22px] font-extrabold tracking-[-0.03em]">{summary}</span>
-                <span className="text-[13px] text-ink-3">plus your note, if you add one</span>
+                <span className="text-[16px] font-semibold">{summary}</span>
+                <span className="ml-auto text-[13px] text-ink-3">plus your note, if you add one</span>
               </span>
             )}
           </div>
@@ -501,7 +505,7 @@ function ChangeView({ ctx, busy, error, onBack, onSend }: { ctx: Ctx; busy: bool
         <footer className="sticky bottom-0 mt-auto border-t border-line bg-bg">
           <div className="mx-auto flex h-[104px] w-full max-w-[1440px] items-center justify-between gap-6 px-20">
             <span className="flex items-center gap-3 text-[14px]"><button type="button" onClick={onBack} className="font-semibold underline underline-offset-[3px]">Back to the mix</button>{error && <span role="alert" className="text-error-text">{error}</span>}</span>
-            <button type="button" className="cta-k" disabled={!blend} onClick={send} aria-busy={busy || undefined}>Send to {ctx.L} <ArrowR /></button>
+            <button type="button" className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]" disabled={!blend} onClick={send} aria-busy={busy || undefined}>Send to {ctx.L} <ArrowR /></button>
           </div>
         </footer>
       </div>
@@ -555,9 +559,9 @@ function LiveView({ ctx, justNow, hidden, copied, onCopy, onHide, busy, error }:
         </section>
         <span className="mx-4 mt-4">{take}</span>
         <div className="mt-auto flex flex-col gap-2.5 border-t border-line px-4 pb-6 pt-[18px]">
-          <Link href={selectionPath(chain.id)} className="cta-k">Share the mix <ArrowR /></Link>
+          <Link href={selectionPath(chain.id)} className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]">Share the mix <ArrowR /></Link>
           <span className="text-center text-[12px] text-ink-3">Story formats, WhatsApp or just the link</span>
-          <button type="button" onClick={onCopy} className="ghost-btn">{copied ? "Copied" : "Copy link"}</button>
+          <button type="button" onClick={onCopy} className="flex h-[50px] items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold md:h-[52px] md:px-[22px]">{copied ? "Copied" : "Copy link"}</button>
         </div>
       </div>
 
@@ -578,7 +582,7 @@ function LiveView({ ctx, justNow, hidden, copied, onCopy, onHide, busy, error }:
                   </div>
                   <div className="flex flex-col gap-2.5 p-3.5">
                     <span className="flex items-center justify-between"><span className="text-[15px] font-semibold">Mixes</span><span className="rounded-full bg-lime px-[7px] py-[3px] font-mono text-[9px] tracking-[0.12em]">NEW</span></span>
-                    <span className="flex items-center gap-3 rounded-xl bg-night-bg p-2.5 text-night-t1">
+                    <span className="flex items-center gap-3 rounded-[12px] bg-night-bg p-2.5 text-night-t1">
                       <span className="press-disc flex h-11 w-11 flex-none items-center justify-center rounded-full"><span className="h-4 w-4 rounded-full" style={{ background: `linear-gradient(90deg, ${ctx.col.A} 50%, ${ctx.col.B} 50%)` }} /></span>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="truncate text-[15px] font-extrabold tracking-[-0.02em]">{title}</span><span className="truncate text-[11px] text-night-t2">with {other.name} · {Math.round(ctx.len / 60)} min</span></span>
                     </span>
@@ -587,7 +591,7 @@ function LiveView({ ctx, justNow, hidden, copied, onCopy, onHide, busy, error }:
               ))}
             </span>
             <span className="mt-1.5 flex items-center gap-2.5">
-              <Link href={selectionPath(chain.id)} className="cta-k">Share the mix <ArrowR /></Link>
+              <Link href={selectionPath(chain.id)} className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]">Share the mix <ArrowR /></Link>
               <button type="button" onClick={onCopy} className="flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-[14px] font-semibold">{copied ? "Copied" : "Copy link"}</button>
             </span>
             <span className="-mt-1.5 text-[13px] text-ink-3">Share opens the story formats and your apps. Copy link is the quick one.</span>
