@@ -1,5 +1,5 @@
 "use client";
-// Automix am Laptop: 01 Records → 02 First pass → 03 Shape (→ 04 Press it im nächsten Schritt).
+// Automix am Laptop: 01 Records → 02 First pass → 03 Shape → 04 Press it.
 // Schritt steht in der Adresse (?step=pass, ?step=shape&blend=3), die Dateien leben nur in diesem Tab.
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -12,10 +12,11 @@ import type { MixView } from "@/lib/mix/types";
 import { palette, selectionTitle } from "@/lib/selection";
 import { FirstPass } from "./first-pass";
 import { MixHeader, type MixStep } from "./mix-header";
+import { Press, type PressActions } from "./press";
 import { Records } from "./records";
 import { Shape } from "./shape";
 
-export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixView; email: string; site: string }) {
+export function MixFlow({ chain, mix, email, site, pressActions }: { chain: Chain; mix: MixView; email: string; site: string; pressActions?: PressActions }) {
   const router = useRouter();
   const params = useSearchParams();
   const people = chain.participants;
@@ -30,17 +31,17 @@ export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   }, [mix.id]);
   const { studio, state: s } = useStudio(mix.id, saver);
   const [flash, setFlash] = useState("");
-  const [note, setNote] = useState("");
+  const note = "";
   const [building, setBuilding] = useState(false);
 
   const built = !!s.timeline && s.phase !== "idle" && s.phase !== "planning";
   const want = params.get("step");
   const blend = Math.max(0, Number(params.get("blend") ?? 1) - 1);
-  const step: MixStep = !built ? 1 : want === "shape" && s.timeline!.transitions[blend] ? 3 : want === "pass" || want === "shape" ? 2 : 1;
+  const step: MixStep = !built ? 1 : want === "press" ? 4 : want === "shape" && s.timeline!.transitions[blend] ? 3 : want === "pass" || want === "shape" ? 2 : 1;
 
   // Nach dem Neuladen sind die Dateien weg: zurück zu Records mit Hinweis
   useEffect(() => {
-    if (!built && (want === "pass" || want === "shape") && s.phase === "idle") {
+    if (!built && (want === "pass" || want === "shape" || want === "press") && s.phase === "idle") {
       queueMicrotask(() => setFlash("Your files only live in this tab. Drop them in again, your blends are saved."));
       router.replace("?", { scroll: false });
     }
@@ -50,7 +51,7 @@ export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   useEffect(() => () => studio.dispose(), [studio]);
 
   const go = (st: MixStep, b?: number) => {
-    const q = st === 1 ? "?" : st === 2 ? "?step=pass" : `?step=shape&blend=${(b ?? blend) + 1}`;
+    const q = st === 1 ? "?" : st === 2 ? "?step=pass" : st === 4 ? "?step=press" : `?step=shape&blend=${(b ?? blend) + 1}`;
     router.push(q, { scroll: true });
   };
   // Sobald der Plan steht, geht es zum First pass; dort läuft das Strecken mit Fortschritt weiter
@@ -73,6 +74,25 @@ export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixVie
   });
   const pair = `${nameOf("A").toUpperCase()} × ${nameOf("B").toUpperCase()}`;
   const x = step === 3 ? s.timeline!.transitions[blend] : null;
+  if (step === 4) {
+    const me = people.find((p) => p.me);
+    const other = people.find((p) => !p.me);
+    return (
+      <div className="flex flex-1 flex-col">
+        <MobileNote />
+        <div className="hidden flex-1 flex-col md:flex">
+          <Press
+            studio={studio} s={s} mix={mix} chainId={chain.id} title={title} pair={`${firstName(nameOf("A"))} × ${firstName(nameOf("B"))}`.toUpperCase()}
+            tracks={tracks.map((t) => ({ title: t.title, artist: t.artist, position: t.position }))}
+            colors={{ A: col.A, B: col.B }}
+            other={firstName(other?.name ?? (me?.role === "A" ? nameOf("B") : nameOf("A")))}
+            onStep={(n) => go(n, n === 3 ? 0 : undefined)}
+            actions={pressActions}
+          />
+        </div>
+      </div>
+    );
+  }
   const strip = step === 1
     ? ["AUTOMIX", title.toUpperCase(), pair, `${chain.entries.length} TRACKS`, "YOUR FILES STAY ON THIS COMPUTER"]
     : step === 2
@@ -96,7 +116,7 @@ export function MixFlow({ chain, mix, email, site }: { chain: Chain; mix: MixVie
           note={note}
           onOpen={(b) => go(3, b)}
           onBack={() => go(1)}
-          onPress={() => setNote("Pressing arrives with the next update. Your blends are saved.")}
+          onPress={() => go(4)}
         />
       ) : (
         <Shape studio={studio} s={s} tracks={tracks} index={blend} onAll={() => go(2)} names={{ A: firstName(nameOf("A")), B: firstName(nameOf("B")) }} />

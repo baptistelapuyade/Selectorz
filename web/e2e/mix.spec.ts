@@ -217,6 +217,45 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await page.getByTestId("levels").getByRole("button", { name: /Level and tempo/ }).click();
   await expect(page.getByTestId("levels").getByTestId("nudge-2")).toHaveText("−10 ms");
 
+  // 04 Press it (Boards SigPressDesk2, PressActions6): echter Fortschritt, MP3 sofort, Link, an Kofi senden
+  await page.getByRole("button", { name: /All blends/ }).click();
+  await page.getByRole("button", { name: /Press it/ }).click();
+  await expect(page.getByTestId("press")).toBeVisible();
+  await expect(page.getByTestId("press")).toHaveAttribute("data-stage", "done", { timeout: 300_000 });
+  await expect(page.getByText("Fresh off the press.")).toBeVisible();
+  await expect(page.getByText(/^Slow Sunday · \d+:\d\d · six tracks, five blends\.$/)).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("row-download").getByRole("button", { name: "MP3" }).click()]);
+  expect(dl.suggestedFilename()).toBe("slow-sunday.mp3");
+  const mp3 = await dl.path();
+  expect((await import("node:fs")).statSync(mp3!).size).toBeGreaterThan(100_000);
+  await expect(page.getByTestId("row-send")).toContainText("After the link");
+  await shot(page, "mix-04-pressed");
+  await page.getByTestId("row-upload").getByRole("button", { name: /Start/ }).click();
+  const link = page.getByTestId("panel-upload").getByLabel(/private link/i);
+  await link.fill("https://youtube.com/watch?v=1");
+  await link.press("Enter");
+  await expect(page.getByText("That’s not a SoundCloud or Mixcloud link.")).toBeVisible();
+  // Im Test fragt der Server SoundCloud nicht (OEMBED_FAKE): „blocked“ im Link spielt angeblich nicht (MixStates4 Nr. 09)
+  await link.fill("https://soundcloud.com/lumareyes/slow-sunday-blocked/s-1");
+  await link.press("Enter");
+  await expect(page.getByTestId("panel-upload")).toContainText("SoundCloud blocked it.");
+  await expect(page.getByTestId("panel-upload").getByRole("button", { name: /Try Mixcloud/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("row-upload")).toContainText("SoundCloud blocked the private upload");
+  await expect(page.getByTestId("row-send")).toContainText("After the link");
+  await page.getByTestId("row-upload").getByRole("button", { name: "Fix" }).click();
+  await link.fill("soundcloud.com/lumareyes/slow-sunday/s-7Hq2Kx");
+  await link.press("Enter");
+  await expect(page.getByTestId("panel-send")).toBeVisible();
+  await expect(page.getByTestId("panel-send")).toContainText("soundcloud.com/lumareyes/slow-sunday/s-7Hq2Kx");
+  await page.getByLabel(/Note for/).fill("Blend 1 got short, tell me if you want it longer.");
+  await shot(page, "mix-04-send");
+  await page.getByTestId("panel-send").getByRole("button", { name: /^Send to/ }).click();
+  await expect(page.getByTestId("panel-send")).toBeHidden();
+  await expect(page.getByTestId("row-send")).toContainText("Sent today");
+  await expect(page.getByTestId("row-send")).toContainText("Waiting");
+  await expect(page.getByTestId("row-upload")).toContainText("SoundCloud · private link added");
+
   expect(big).toEqual([]);
 });
 
