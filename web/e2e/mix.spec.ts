@@ -300,7 +300,7 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await kofi.goto(`/mix/${chain}/listen`);
   await expect(kofi.getByRole("heading", { name: "Luma changed blend 3." })).toBeVisible();
   await expect(kofi.getByTestId("blend-row-3").filter({ visible: true }).first()).toContainText("CHANGED");
-  await Promise.all([kofi.getByTestId("approve").filter({ visible: true }).click(), kofi.getByTestId("approve").filter({ visible: true }).click({ force: true }).catch(() => {})]);
+  await kofi.getByTestId("approve").filter({ visible: true }).dblclick(); // Doppelklick ergibt eine Freigabe
   await expect(kofi.getByRole("heading", { name: "It’s out. On both pages." })).toBeVisible();
   await kofi.screenshot({ path: `test-results/abnahme/${info.project.name}-kofi-05-live.png`, fullPage: true });
   await kofi.getByRole("button", { name: "Take it off my page" }).click();
