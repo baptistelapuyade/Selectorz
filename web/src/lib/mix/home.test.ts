@@ -9,6 +9,8 @@ describe("Mix-Stand auf Home", () => {
   it("zeigt nichts für Runden, die nicht fertig oder nicht öffentlich sind", () => {
     expect(mixHome({ ...base, state: "active" })).toBeNull();
     expect(mixHome({ ...base, public: false })).toBeNull();
+    // ein Mix kann schon vor der Veröffentlichung entstehen
+    expect(mixHome({ ...base, public: false, mix: mix({ state: "sent", i_mix: false }) })).toMatchObject({ label: "Needs a yes" });
   });
 
   it("bietet bei öffentlichen Runden ohne Mix „Press it into a mix“ an", () => {

@@ -22,13 +22,13 @@ async function setup(page: Page, browser: import("@playwright/test").Browser, in
   const kofiId = await userId(kofiMail);
   await asUser(kofiId, (q) => q("update public.accounts set display_name = 'Kofi Mensah' where id = $1", [kofiId]));
   const chain = await completedChain(luma.uid, kofiId);
-  return { luma, kofi, kofiMail, chain };
+  return { luma, kofi, kofiMail, kofiId, chain };
 }
 
 test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“, Dateien zuordnen und lesen, ohne Upload", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "Mixen nur am Laptop; das Handy hat A2");
   test.setTimeout(900_000);
-  const { kofi, kofiMail, luma, chain } = await setup(page, browser, info);
+  const { kofi, kofiMail, kofiId, luma, chain } = await setup(page, browser, info);
 
   // Kein Audio verlässt den Browser: keine größere Anfrage an irgendeinen Server (AM-03)
   const big: string[] = [];
@@ -315,6 +315,8 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   expect((await (await import("./mailpit")).mailsTo(luma.email)).filter((m) => /approved/.test(m.Subject))).toHaveLength(1);
 
   // PR 7: Selection-Seite ausgeloggt mit Mix (Punkte-Raster); der Player lädt erst nach Play (AM-15/16)
+  // Die Selection ist hier noch nicht öffentlich: ohne beide Ja zeigt die Seite nichts, dann geben beide frei
+  for (const u of [luma.uid, kofiId]) await asUser(u, (q) => q("select public.set_chain_approval($1, true)", [chain]));
   const anonCtx = await browser.newContext(ctx(info));
   const visitor = await anonCtx.newPage();
   await visitor.goto(`/s/${chain}`);

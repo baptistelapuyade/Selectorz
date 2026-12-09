@@ -26,13 +26,15 @@ export type MixHome = {
 const days = (iso: string | null, now: number) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / 864e5)) : 0);
 
 /**
- * Für fertige, öffentliche Runden: was Home zum Mix zeigt. null = kein Mix-Thema
- * (Runde nicht fertig oder nicht öffentlich: dann gilt der normale Status).
+ * Für fertige Runden: was Home zum Mix zeigt. null = kein Mix-Thema
+ * (Runde nicht fertig, oder ohne Mix noch nicht öffentlich: dann gilt der normale Status).
  */
 export function mixHome(r: { id: string; state: string; public?: boolean; other: { name: string } | null; mix?: RoundMix | null }, now = Date.now()): MixHome | null {
-  if (r.state !== "completed" || !r.public) return null;
+  if (r.state !== "completed") return null;
   const other = firstName(r.other?.name ?? "");
   const m = r.mix;
+  // Ohne Mix bietet Home das Mixen erst an, wenn die Selection öffentlich ist; ein Mix kann auch vorher entstehen
+  if (!m && !r.public) return null;
   if (!m) return { kind: "public", label: "Public", action: { label: "Press it into a mix", mobile: "Press it into a mix", href: `/mix/${r.id}` }, sub: null, turn: false };
   switch (m.state) {
     case "draft":
