@@ -278,6 +278,44 @@ describe("Automix: Kofis Seite (PR 6)", () => {
   });
 });
 
+describe("Automix: Mix auf Selection-Seite und Home (PR 7)", () => {
+  const mixOf = async (u: string, c: string) =>
+    ((await as(u, (q) => q("select public.my_rounds() as r"))).rows[0].r as { id: string; mix: Record<string, unknown> | null }[]).find((r) => r.id === c)?.mix ?? null;
+
+  it("X19: Die Selection-Seite zeigt den Mix ausgeloggt erst nach Kofis Ja, mit Blend-Zeiten und wer gemixt hat (AM-15, AM-16)", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c);
+    await rpc(a, "select public.mark_pressed($1, 1872, '{0,310,632,948,1265,1580}', '{298,620,935,1250,1566}')", [m]);
+    expect(await pub(c)).toBeNull();
+    await send(a, m);
+    expect(await pub(c)).toBeNull();
+    await rpc(b, "select public.request_mix_change($1, 3, 'shorter', 'Start it after the vocal.')", [m]);
+    expect(await pub(c)).toBeNull();
+    await rpc(a, "select public.mark_pressed($1, 1860, '{0,310,632,948,1265,1580}', '{298,620,920,1240,1556}')", [m]);
+    await send(a, m, SC, null);
+    await rpc(b, "select public.approve_mix($1)", [m]);
+    expect(await pub(c)).toMatchObject({ id: m, link: SC, length_s: 1860, blends: [298, 620, 920, 1240, 1556], mixer_role: "A" });
+  });
+
+  it("X20: my_rounds zeigt beiden den Stand des Mixes: Mixing, gesendet, Änderungswunsch mit Blend, freigegeben, von der Seite genommen", async () => {
+    const { a, b, c } = await setup();
+    expect(await mixOf(a, c)).toBeNull();
+    const m = await start(a, c);
+    expect(await mixOf(a, c)).toMatchObject({ state: "draft", i_mix: true });
+    expect(await mixOf(b, c)).toMatchObject({ state: "draft", i_mix: false });
+    await press(a, m); await send(a, m);
+    expect(await mixOf(b, c)).toMatchObject({ state: "sent", i_mix: false, change: null });
+    expect((await mixOf(a, c))?.sent_at).toBeTruthy();
+    await rpc(b, "select public.request_mix_change($1, 3, 'shorter', 'Start it after the vocal.')", [m]);
+    expect(await mixOf(a, c)).toMatchObject({ state: "change_requested", i_mix: true, change: { blend: 3, kind: "shorter", note: "Start it after the vocal." } });
+    await press(a, m); await send(a, m, SC, null);
+    await rpc(b, "select public.approve_mix($1)", [m]);
+    await rpc(b, "select public.hide_mix($1, true)", [m]);
+    expect(await mixOf(b, c)).toMatchObject({ state: "approved", hidden: true });
+    expect(await mixOf(a, c)).toMatchObject({ state: "approved", hidden: false });
+  });
+});
+
 describe("Automix: Together, back to back (AM-20 bis AM-24)", () => {
   it("X8: nur wer die Decks hat speichert; Frage, Hand over, Keep them, Pass the decks", async () => {
     const { a, b, c } = await setup();

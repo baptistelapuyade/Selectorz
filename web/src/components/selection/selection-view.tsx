@@ -6,6 +6,7 @@ import { PlayButton, PlayFrame, PlayProvider } from "@/components/chain/ui";
 import { ReportLink } from "@/components/profile/report-sheet";
 import { firstName, type Role } from "@/lib/chains";
 import { PROVIDER_LABEL, providerOf } from "@/lib/profile";
+import { MixBlock } from "./mix-block";
 import { SelectionShare } from "./selection-share";
 import { palette, pickLabel, selectionTitle, type SelPerson, type Selection } from "@/lib/selection";
 
@@ -36,7 +37,7 @@ export function SelectionView({ s, me = null, openStory = false }: { s: Selectio
         <main className="mx-auto flex w-full max-w-[1280px] flex-col px-4 md:px-10">
           <section className="grid gap-10 pt-4 md:grid-cols-[minmax(0,1fr)_minmax(0,504px)] md:gap-16 md:pt-10">
             <div className="flex min-w-0 flex-col gap-6">
-              <span className="label-mono text-ink-2">JOINT SELECTION · {s.entries.length} TRACKS · COMPLETED {month(s.completed_at)}</span>
+              <span className="label-mono text-ink-2">JOINT SELECTION · {s.entries.length} TRACKS{s.mix ? " · MIX" : ""} · COMPLETED {month(s.completed_at)}</span>
               <h1 className="text-[64px] font-extrabold leading-[0.86] tracking-[-0.065em] md:text-[140px] [overflow-wrap:anywhere]">{title}</h1>
               <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Person p={a} color={col[a.role]} ring={col.white} /> <span aria-hidden className="text-ink-3">×</span> <Person p={b} color={col[b.role]} ring={col.white} />
@@ -61,7 +62,9 @@ export function SelectionView({ s, me = null, openStory = false }: { s: Selectio
             </div>
           </section>
 
-          <section className="grid gap-12 pt-16 md:grid-cols-[minmax(0,1fr)_340px] md:gap-16 md:pt-24">
+          {s.mix && <MixBlock mix={s.mix} entries={s.entries} people={s.participants} col={{ A: col.A, B: col.B }} />}
+
+          <section className={`grid gap-12 md:grid-cols-[minmax(0,1fr)_340px] md:gap-16 ${s.mix ? "pt-12 md:pt-[72px]" : "pt-16 md:pt-24"}`}>
             <div className="min-w-0">
               <h2 className="flex items-baseline justify-between border-b-2 border-ink pb-3">
                 <span className="text-[24px] font-semibold tracking-[-0.02em]">Tracklist</span>
@@ -114,7 +117,7 @@ export function SelectionView({ s, me = null, openStory = false }: { s: Selectio
               <div className="flex flex-col gap-3">
                 <span className="label-mono text-ink-2">WHAT’S A TRACK CHAIN?</span>
                 <p className="text-[16px] leading-[1.45]">Two DJs, six tracks. You pick one, send the link, the other DJ answers with the next. A way to find out how someone plays, before you ever share a booth.</p>
-                <p className="text-[13px] text-ink-3">Every track plays on its own platform. This is a selection, not a mixed set.</p>
+                <p className="text-[13px] text-ink-3">{s.mix ? `Every track plays on its own platform. The mix above plays on ${PROVIDER_LABEL[providerOf(s.mix.link)]}.` : "Every track plays on its own platform. This is a selection, not a mixed set."}</p>
               </div>
             </aside>
           </section>

@@ -1,3 +1,4 @@
+import type { RoundMix } from "@/lib/mix/home";
 // Track-Ketten (M2): Typen und kleine Helfer für die Oberfläche.
 export type Role = "A" | "B";
 export type ChainState = "waiting_for_partner" | "active" | "completed" | "archived";
@@ -37,6 +38,8 @@ export type Round = {
   my_yes?: boolean;
   other_yes?: boolean;
   public?: boolean;
+  /** Stand des Mixes dieser Runde (null = keiner) */
+  mix?: RoundMix | null;
 };
 export type Invite = {
   chain_id: string;

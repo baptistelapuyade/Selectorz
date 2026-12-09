@@ -279,6 +279,10 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   const changeMail = await waitForMail(luma.email, /^Kofi asked for one change$/);
   expect(changeMail.text).toContain(`/mix/${chain}?fix=3`);
   expect(changeMail.text).toContain("Start it after the vocal.");
+  // PR 7: Home zeigt Luma den Wunsch oben in „Your turn“ (Board M1cHomeRounds4_Mix)
+  await page.goto("/home");
+  await expect(page.getByTestId("round-mix-turn").filter({ hasText: "Slow Sunday" })).toContainText("Blend 3 · Shorter");
+  await expect(page.getByTestId("round-row").filter({ hasText: "Slow Sunday" })).toContainText("Kofi asked for a change");
   await page.goto(`/mix/${chain}?fix=3`);
   await expect(page.getByText("Kofi asked: Blend 3, shorter.")).toBeVisible();
   await page.getByTestId("files").setInputFiles(six);
@@ -309,6 +313,36 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await waitForMail(luma.email, /^Kofi approved Slow Sunday$/);
   // Genau eine Freigabe-Mail trotz Doppelklick
   expect((await (await import("./mailpit")).mailsTo(luma.email)).filter((m) => /approved/.test(m.Subject))).toHaveLength(1);
+
+  // PR 7: Selection-Seite ausgeloggt mit Mix (Punkte-Raster); der Player lädt erst nach Play (AM-15/16)
+  const anonCtx = await browser.newContext(ctx(info));
+  const visitor = await anonCtx.newPage();
+  await visitor.goto(`/s/${chain}`);
+  const block = visitor.getByTestId("selection-mix");
+  await expect(block).toContainText("as one mix.");
+  await expect(block).toContainText("MIXED BY LUMA · APPROVED BY KOFI");
+  await expect(visitor.getByTestId("mix-embed")).toHaveCount(0);
+  await block.getByTestId("mix-play").filter({ visible: true }).click();
+  await expect(visitor.getByTestId("mix-embed")).toHaveCount(1);
+  await visitor.screenshot({ path: `test-results/abnahme/${info.project.name}-selection-mix.png`, fullPage: true });
+  await anonCtx.close();
+
+  // Kofi: Home zeigt „Mixed“, „Share the mix“ öffnet die Story der Platte (StoryMixRecord2, 1080 × 1920)
+  await kofi.goto("/home");
+  await expect(kofi.getByTestId("round-row").filter({ hasText: "Slow Sunday" })).toContainText("Mixed");
+  await kofi.goto(`/mix/${chain}/listen`);
+  await kofi.getByRole("link", { name: /Share the mix/ }).filter({ visible: true }).click();
+  const dialog = kofi.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Share the mix." })).toBeVisible();
+  const img = dialog.getByRole("img", { name: "Your mix story, the record" });
+  await expect(img).toBeVisible();
+  expect(await img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([1080, 1920]);
+  await expect(dialog.getByRole("tab")).toHaveCount(0);
+  if (info.project.name === "desktop") {
+    const download = kofi.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Save image only" }).click();
+    expect((await download).suggestedFilename()).toBe("selectorz-mix.png");
+  }
 
   expect(big).toEqual([]);
 });

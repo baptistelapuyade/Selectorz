@@ -220,7 +220,10 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                     {sent ? (mixState === "approved" ? <Done /> : <span className="text-[13px] text-night-t2">Waiting</span>)
                       : link?.status === "ok" ? <Primary onClick={() => setPanel("send")}>Send</Primary> : null}
                   </Row>
-                  <Row title="Make a story" sub={`Story card of the mix, @${other.toLowerCase()} tagged`} locked={`After ${other} approves`} />
+                  <Row title="Make a story" sub={`Story card of the mix, @${other.toLowerCase()} tagged`} locked={approved ? undefined : `After ${other} approves`} testid="row-story">
+                    {/* neuer Tab: der gepresste Mix bleibt hier im Speicher */}
+                    {approved && <a href={`/s/${chainId}?story=mix`} target="_blank" rel="noopener" className="flex h-[34px] items-center rounded-full border-[1.5px] border-ink-2 px-3.5 text-[13px] font-semibold">Open</a>}
+                  </Row>
                   <Row title="Copy link" sub={selectionUrl(chainId).replace(/^https?:\/\//, "")} locked={approved ? undefined : `After ${other} approves`} testid="row-copy">
                     {approved && <Pill onClick={() => void copy()} done={copied}>{copied ? "Copied" : "Copy"}</Pill>}
                   </Row>

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { PlayButton, PlayFrame, PlayProvider } from "@/components/chain/ui";
 import { chainColors } from "@/lib/selection";
 import { ago, firstName, groupOf, roundTitle, statusLine, type Role, type Round } from "@/lib/chains";
+import { mixHome, type MixHome } from "@/lib/mix/home";
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 const other = (r: Round): Role => (r.my_role === "A" ? "B" : "A");
@@ -29,7 +30,8 @@ const Avatar = ({ r, size = 32 }: { r: Round; size?: number }) => (
 // Zahlen neben „Hi Luma.“ (Board M1cHomeRounds)
 export function RoundStats({ rounds }: { rounds: Round[] }) {
   const n = (g: string[]) => rounds.filter((r) => g.includes(groupOf(r))).length;
-  const stats: [number, string][] = [[n(["turn"]), "YOUR TURN"], [n(["waiting", "open"]), "WAITING"], [n(["complete"]), "COMPLETE"]];
+  const mixTurns = rounds.filter((r) => mixHome(r)?.turn).length;
+  const stats: [number, string][] = [[n(["turn"]) + mixTurns, "YOUR TURN"], [n(["waiting", "open"]), "WAITING"], [n(["complete"]), "COMPLETE"]];
   return (
     <span className="flex" aria-label="Your rounds at a glance">
       {stats.map(([v, l]) => (
@@ -45,6 +47,8 @@ export function RoundStats({ rounds }: { rounds: Round[] }) {
 // Rounds auf Home (Board M1cHomeRounds): erst „Your turn“ groß, weitere Züge kompakt, dann alle Runden als Tabelle
 export function Rounds({ rounds }: { rounds: Round[] }) {
   const turn = rounds.filter((r) => groupOf(r) === "turn");
+  // Mix-Züge (Kofi muss Ja sagen, Luma soll einen Blend ändern) stehen oben im dunklen Stapel
+  const mixTurns = rounds.map((r) => ({ r, h: mixHome(r) })).filter((x): x is { r: Round; h: MixHome } => !!x.h?.turn);
   const [moreTurns, setMoreTurns] = useState(false);
   const [first, ...others] = turn;
   const shownTurns = moreTurns ? others : others.slice(0, 2);
@@ -56,17 +60,18 @@ export function Rounds({ rounds }: { rounds: Round[] }) {
           Start a new chain <span aria-hidden className="cta-arrow">→</span>
         </Link>
         <span className="flex justify-between pt-3">
-          <span id="rounds-title" className="label-mono text-ink-3">YOUR TURN · {turn.length}</span>
+          <span id="rounds-title" className="label-mono text-ink-3">YOUR TURN · {turn.length + mixTurns.length}</span>
           <span className="label-mono text-ink-3">NEWEST FIRST</span>
         </span>
-        {!first ? (
+        {!first && !mixTurns.length ? (
           <p className="rounded-[18px] border border-dashed border-field-border px-5 py-4 text-[15px] text-ink-2">Nothing waiting for you. Start a new chain or nudge someone.</p>
-        ) : (
+        ) : first ? (
           <TurnCard r={first} />
-        )}
-        {others.length > 0 && (
+        ) : null}
+        {(others.length > 0 || mixTurns.length > 0) && (
           <section className="overflow-hidden rounded-[20px] bg-night-bg" aria-label="More rounds where it’s your turn">
             <ul>
+              {mixTurns.map(({ r, h }) => <MixTurnRow key={`m${r.id}`} r={r} h={h} />)}
               {shownTurns.map((r) => (
                 <li key={r.id} className="border-t border-night-line first:border-t-0">
                   <Link href={`/chain/${r.id}`} data-testid="round-turn"
@@ -234,6 +239,8 @@ function AllRounds({ rounds }: { rounds: Round[] }) {
 function Row({ r, cols }: { r: Round; cols: string }) {
   const name = firstName(r.other?.name ?? "");
   const g = groupOf(r);
+  const m = mixHome(r);
+  if (m) return <MixRow r={r} m={m} cols={cols} />;
   const pub = g === "complete" && r.public;
   // Board M1cHomeRounds2: öffentliche Runde → „Make a story“ (öffnet die Story auf der Selection-Seite)
   const action = g === "turn" ? `Pick track ${r.count + 1}` : g !== "complete" ? "Open" : r.public ? "Make a story" : !r.my_yes ? "Say yes" : `Remind ${name}`;
@@ -279,4 +286,67 @@ function Status({ r }: { r: Round }) {
   if (g === "open") return word(<span className="h-2 w-2 rounded-full border-[1.5px] border-dashed border-ink" />, "Invite open");
   if (g === "waiting") return word(<span className="ping h-2 w-2 rounded-full" style={{ background: otherColor(r) }} />, `${firstName(r.other?.name ?? "")}’s turn`);
   return word(<span className="h-0.5 w-2.5 bg-ink-3" />, "Ended");
+}
+
+// Runde mit Mix-Stand (öffentlich): Status nach Mix, Aktion als eigener Link über der Zeile
+function MixRow({ r, m, cols }: { r: Round; m: MixHome; cols: string }) {
+  return (
+    <li className="relative border-t border-line-soft">
+      <Link href={`/s/${r.id}`} data-testid="round-row" data-mix={m.kind} className={`row-hover grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 md:h-16 md:gap-4 md:px-5 md:py-0 ${cols}`}>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-[16px] font-semibold">{roundTitle(r)}</span>
+          <span className="truncate text-[12px] text-ink-3">{m.sub ?? ago(r.updated_at)}</span>
+        </span>
+        <span className="hidden min-w-0 items-center gap-2.5 md:flex">
+          {r.other && <><Avatar r={r} size={28} /><span className="truncate text-[14px]">{r.other.name}</span></>}
+        </span>
+        <span className="hidden gap-1 md:flex" aria-label={`${r.count} of ${r.target} tracks`}>
+          {Array.from({ length: r.target }, (_, i) => (
+            <span key={i} className="h-[9px] w-[9px] rounded-full" style={{ background: i < r.count ? roleColor(r, i % 2 ? "B" : "A") : "#D6D6D1" }} />
+          ))}
+        </span>
+        <span className="row-start-1 col-start-2 md:row-auto md:col-auto"><MixStatus m={m} /></span>
+        <span className="col-span-2 text-[13px] text-ink-3 md:hidden">{r.other ? `with ${r.other.name}` : ""}</span>
+        <span aria-hidden className="hidden justify-self-end whitespace-nowrap text-[13px] text-ink-3 md:block">{m.action ? "" : m.kind === "wait" ? "Nothing to do" : ""}</span>
+      </Link>
+      {m.action && (
+        <Link href={m.action.href} data-testid="round-mix-action" className="link-hover absolute right-5 top-1/2 hidden -translate-y-1/2 whitespace-nowrap text-[14px] font-semibold underline underline-offset-[3px] md:block">{m.action.label}</Link>
+      )}
+    </li>
+  );
+}
+
+function MixStatus({ m }: { m: MixHome }) {
+  if (m.kind === "pill") return <span className="inline-flex h-7 items-center whitespace-nowrap rounded-full bg-ink px-3 text-[13px] font-bold text-night-t1">{m.label}</span>;
+  const shape =
+    m.kind === "mixed" ? <span className="h-2.5 w-2.5 rounded-full" style={{ background: "radial-gradient(circle, #EDEDEA 0 1.5px, #111111 2px)" }} />
+    : m.kind === "mixing" ? <span className="box-border h-2.5 w-2.5 rounded-full border-[1.5px] border-ink" style={{ background: "radial-gradient(circle, #111111 0 1.5px, transparent 2px)" }} />
+    : m.kind === "wait" ? <span className="box-border h-2.5 w-2.5 rounded-full border-[1.5px] border-dashed border-ink" />
+    : <span className="h-2 w-2 bg-ink" />;
+  return <span className="inline-flex items-center gap-2 whitespace-nowrap text-[14px] font-bold tracking-[-0.01em] text-ink">{shape}{m.label}</span>;
+}
+
+// Mix im dunklen „Your turn“-Stapel (Board M1cHomeRounds4_Mix): Platte statt Avatar, Wunsch oder „pressed it“, Knopf
+function MixTurnRow({ r, h }: { r: Round; h: MixHome }) {
+  const c = colorsOf(r);
+  return (
+    <li className="border-t border-night-line first:border-t-0">
+      <Link href={h.action!.href} data-testid="round-mix-turn"
+        className="grid grid-cols-[32px_minmax(0,1fr)] items-center gap-x-3 gap-y-3 px-4 py-3.5 hover:bg-[#141416] md:h-[68px] md:grid-cols-[36px_220px_minmax(0,1fr)_120px_auto] md:gap-4 md:py-0 md:pl-6 md:pr-5">
+        <span className="relative h-8 w-8 rounded-full shadow-[0_0_0_1px_#3A3A3D]" style={{ background: "repeating-radial-gradient(circle, #2A2A2E 0 1.5px, #111111 1.5px 3px)" }} aria-hidden>
+          <span className="absolute left-2.5 top-2.5 h-3 w-3 rounded-full" style={{ background: `linear-gradient(90deg, ${c.A} 0 50%, ${c.B} 50% 100%)` }} />
+        </span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-[17px] font-bold text-night-t1">{roundTitle(r)} · the mix</span>
+          <span className="truncate text-[13px] text-night-t2 md:hidden">{h.sub}</span>
+          <span className="hidden truncate text-[13px] text-night-t2 md:block">with {r.other?.name}</span>
+        </span>
+        <span className="hidden truncate text-[14px] text-night-t2 md:block">{h.sub}</span>
+        <span className="label-mono hidden text-night-t2 md:block">{short(r.updated_at)}</span>
+        <span className="col-span-2 flex h-11 items-center justify-between gap-2.5 whitespace-nowrap rounded-full bg-bg px-4 text-[14px] font-semibold text-ink md:col-span-1 md:h-10">
+          <span className="md:hidden">{h.action!.mobile}</span><span className="hidden md:inline">{h.action!.label}</span> <span aria-hidden>→</span>
+        </span>
+      </Link>
+    </li>
+  );
 }

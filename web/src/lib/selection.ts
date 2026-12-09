@@ -6,7 +6,9 @@ import { unisonTones } from "@/lib/color";
 
 export type SelPerson = { role: Role; name: string; handle: string | null; color: string | null; instagram: string | null };
 export type SelEntry = { position: number; role: Role; title: string; artist: string; url: string; comment: string };
-export type Selection = { id: string; title: string; target: number; completed_at: string; participants: SelPerson[]; entries: SelEntry[] };
+/** Freigegebener Mix der Selection (selection_mix): Player der Plattform, Startzeiten, Blends */
+export type SelMix = { id: string; link: string; length_s: number | null; cues: number[] | null; blends: number[] | null; approved_at: string | null; mixer_role: Role | null };
+export type Selection = { id: string; title: string; target: number; completed_at: string; participants: SelPerson[]; entries: SelEntry[]; mix?: SelMix | null };
 export type ProfileSelection = {
   id: string; title: string; completed_at: string;
   me: SelPerson; other: SelPerson; tracks: { title: string; artist: string }[];

@@ -41,7 +41,7 @@ export function SelectionShare({ s, title, me, openStory }: { s: Selection; titl
   };
   const copy = async () => {
     if (!(await copyText(url))) return;
-    track("selection_link_copied");
+    track(s.mix ? "mix_link_copied" : "selection_link_copied");
     setCopied(true);
     setTimeout(() => {
       setCopied(false);
@@ -51,7 +51,7 @@ export function SelectionShare({ s, title, me, openStory }: { s: Selection; titl
 
   const items = (
     <>
-      <Item onClick={makeStory} title="Make a story" sub="Bands, poster or flyer for Instagram" icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M9.5 7h5M9.5 10.5h5" /></svg>} />
+      <Item onClick={makeStory} title="Make a story" sub={s.mix ? "The record you pressed, for Instagram" : "Bands, poster or flyer for Instagram"} icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M9.5 7h5M9.5 10.5h5" /></svg>} />
       <Item onClick={copy} title={copied ? "Link copied" : "Copy link"} sub={selectionUrl(s.id)} icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>} />
     </>
   );
@@ -81,7 +81,8 @@ export function SelectionShare({ s, title, me, openStory }: { s: Selection; titl
           </span>
         </>
       )}
-      {story && <SelectionStoryDialog id={s.id} title={title} people={s.participants} entries={s.entries} me={me} onClose={() => setStory(false)} />}
+      {story && <SelectionStoryDialog id={s.id} title={title} people={s.participants} entries={s.entries} me={me} onClose={() => setStory(false)}
+        mix={s.mix ? { length: s.mix.length_s ?? 0, blends: Math.max(0, (s.mix.cues?.filter((c) => c >= 0).length ?? s.entries.length) - 1) } : null} />}
     </span>
   );
 }
