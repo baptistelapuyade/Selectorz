@@ -21,7 +21,7 @@ describe("Mix-Stand auf Home", () => {
   });
 
   it("Gesendet: Luma wartet, Kofi braucht ein Ja (in „Your turn“)", () => {
-    expect(mixHome({ ...base, mix: mix({ state: "sent", sent_at: "2026-12-07T10:00:00Z" }) }, now)).toMatchObject({ kind: "wait", label: "Waiting for Kofi", sub: "Mix sent 2 days ago · one reminder on day 3", turn: false });
+    expect(mixHome({ ...base, mix: mix({ state: "sent", sent_at: "2026-12-07T10:00:00Z" }) }, now)).toMatchObject({ kind: "wait", label: "Waiting for Kofi", sub: "Mix sent 2 days ago", turn: false });
     expect(mixHome({ ...base, mix: mix({ state: "sent", i_mix: false }) })).toMatchObject({ kind: "pill", label: "Needs a yes", turn: true, action: { href: "/mix/c1/listen" } });
   });
 

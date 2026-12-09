@@ -157,7 +157,8 @@ function TurnCard({ r }: { r: Round }) {
 
 type Main = "waiting" | "complete" | "all";
 type Sub = "all" | "yes" | "public" | "private";
-const pub = (r: Round): Exclude<Sub, "all"> => (r.public ? "public" : !r.my_yes ? "yes" : "private");
+// „Needs a yes“ gilt auch für einen Mix, der auf mein Ja wartet
+const pub = (r: Round): Exclude<Sub, "all"> => (mixHome(r)?.label === "Needs a yes" ? "yes" : r.public ? "public" : !r.my_yes ? "yes" : "private");
 
 // Alle Runden: Filter, Suche, Sortierung, Tabelle (Selection, With, Tracks, Status, Aktion)
 function AllRounds({ rounds }: { rounds: Round[] }) {
@@ -185,7 +186,7 @@ function AllRounds({ rounds }: { rounds: Round[] }) {
     ["public", "Public", complete.filter((r) => pub(r) === "public").length],
     ["private", "Private", complete.filter((r) => pub(r) === "private").length],
   ];
-  const cols = "md:grid-cols-[240px_190px_76px_140px_minmax(0,1fr)]";
+  const cols = "md:grid-cols-[240px_190px_76px_200px_minmax(0,1fr)]";
 
   return (
     <>
@@ -307,7 +308,7 @@ function MixRow({ r, m, cols }: { r: Round; m: MixHome; cols: string }) {
         </span>
         <span className="row-start-1 col-start-2 md:row-auto md:col-auto"><MixStatus m={m} /></span>
         <span className="col-span-2 text-[13px] text-ink-3 md:hidden">{r.other ? `with ${r.other.name}` : ""}</span>
-        <span aria-hidden className="hidden justify-self-end whitespace-nowrap text-[13px] text-ink-3 md:block">{m.action ? "" : m.kind === "wait" ? "Nothing to do" : ""}</span>
+        <span aria-hidden className="hidden justify-self-end whitespace-nowrap text-[13px] text-ink-3 md:block">{!m.action && m.kind === "wait" && m.sub?.startsWith("Mix sent") ? "Reminder goes out on day 3" : ""}</span>
       </Link>
       {m.action && (
         <Link href={m.action.href} data-testid="round-mix-action" className="link-hover absolute right-5 top-1/2 hidden -translate-y-1/2 whitespace-nowrap text-[14px] font-semibold underline underline-offset-[3px] md:block">{m.action.label}</Link>

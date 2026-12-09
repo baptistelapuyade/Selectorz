@@ -43,7 +43,7 @@ export function mixHome(r: { id: string; state: string; public?: boolean; other:
     case "sent": {
       if (m.i_mix) {
         const d = days(m.sent_at, now);
-        return { kind: "wait", label: `Waiting for ${other}`, action: null, sub: `Mix sent ${d === 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`} · one reminder on day 3`, turn: false };
+        return { kind: "wait", label: `Waiting for ${other}`, action: null, sub: `Mix sent ${d === 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`}`, turn: false };
       }
       return { kind: "pill", label: "Needs a yes", action: { label: "Listen to the mix", mobile: "Listen to the mix", href: `/mix/${r.id}/listen` }, sub: `${other} pressed it into a mix`, turn: true };
     }
