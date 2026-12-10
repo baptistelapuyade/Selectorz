@@ -15,7 +15,12 @@ const CONNECT_TIMEOUT_MS = 15_000;
 const LOST_AFTER_MS = 4_000;
 const LOW_WATER = 1 << 20;
 
+/** Fehlersuche: nur mit ?debug=together in der Adresse (keine personenbezogenen Daten) */
+const dbg = (...a: unknown[]) => { if (typeof location !== "undefined" && location.search.includes("debug=together")) console.info("[together]", ...a); };
+
 type Sig = { from: Who; sid: string; kind: "offer" | "answer" | "ice" | "hello"; data?: unknown };
+
+export { dbg };
 
 export class TogetherLink {
   state: LinkState = { other: false, conn: "alone", everOpen: false };
@@ -40,7 +45,11 @@ export class TogetherLink {
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   message(fn: (m: Msg) => void) { this.onMsg.add(fn); return () => { this.onMsg.delete(fn); }; }
   binary(fn: (b: ArrayBuffer) => void) { this.onBin.add(fn); return () => { this.onBin.delete(fn); }; }
-  private set(p: Partial<LinkState>) { this.state = { ...this.state, ...p }; this.listeners.forEach((l) => l()); }
+  private set(p: Partial<LinkState>) {
+    if (p.conn && p.conn !== this.state.conn) dbg(this.me, "conn", this.state.conn, "→", p.conn);
+    this.state = { ...this.state, ...p };
+    this.listeners.forEach((l) => l());
+  }
 
   async start() {
     const supabase = createClient();
@@ -104,7 +113,7 @@ export class TogetherLink {
     dc.onclose = () => { if (dc === this.dc && !this.closed && this.state.conn === "open") this.drop("lost"); };
     dc.onmessage = (e) => {
       if (typeof e.data === "string") {
-        try { const m = JSON.parse(e.data) as Msg; this.onMsg.forEach((f) => f(m)); } catch { /* fremde Nachricht ignorieren */ }
+        try { const m = JSON.parse(e.data) as Msg; if (m.t !== "pos" && m.t !== "state") dbg(this.me, "msg", m.t); this.onMsg.forEach((f) => f(m)); } catch { /* fremde Nachricht ignorieren */ }
       } else this.onBin.forEach((f) => f(e.data as ArrayBuffer));
     };
   }
@@ -134,6 +143,7 @@ export class TogetherLink {
 
   private async signal(s: Sig) {
     if (s.from === this.me || this.closed) return;
+    dbg(this.me, "sig", s.kind, s.sid === this.sid ? "same" : "other");
     if (s.kind === "hello") { if (this.me === "host" && this.state.conn !== "open") await this.connect(); return; }
     if (s.kind === "offer" && this.me === "guest") {
       this.sid = s.sid;
@@ -173,7 +183,10 @@ export class TogetherLink {
 
   get open() { return this.state.conn === "open" && this.dc?.readyState === "open"; }
 
-  send(m: Msg) { if (this.open) this.dc!.send(JSON.stringify(m)); }
+  send(m: Msg) {
+    if (m.t !== "pos" && m.t !== "state") dbg(this.me, "send", m.t, this.open ? "" : "(closed, dropped)");
+    if (this.open) this.dc!.send(JSON.stringify(m));
+  }
 
   /** Binärdaten mit Gegendruck (der Kanal puffert sonst unbegrenzt) */
   async sendBinary(buf: ArrayBuffer) {

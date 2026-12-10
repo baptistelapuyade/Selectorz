@@ -532,7 +532,9 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   await expect(page.getByTestId("together-reconnect")).toContainText("Kofi dropped");
   await shot(page, "together-06-reconnect");
   const kofi2 = await kofi.context().newPage();
-  await kofi2.goto(`/mix/${chain}`);
+  for (const [n, p] of [["luma", page], ["kofi2", kofi2]] as const) p.on("console", (m) => { if (m.text().startsWith("[together]")) console.log(n, m.text()); });
+  await page.evaluate(() => history.replaceState(null, "", location.pathname + "?debug=together"));
+  await kofi2.goto(`/mix/${chain}?debug=together`);
   await kofi2.getByTestId("files").setInputFiles(kofis);
   await expect(page.getByTestId("together-decks")).toBeVisible({ timeout: 300_000 });
   await expect(page.getByTestId("blend-chip-2")).toContainText("CUT");

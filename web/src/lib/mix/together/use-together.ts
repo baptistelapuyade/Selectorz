@@ -11,7 +11,7 @@ import type { Chain } from "@/lib/chains";
 import { getSession } from "@/lib/mix/session";
 import { getStudio, type SaveFn } from "@/lib/mix/studio";
 import type { MixView } from "@/lib/mix/types";
-import { TogetherLink } from "./link";
+import { dbg, TogetherLink } from "./link";
 import { chunks, encodeMeta, FileAssembler, mirrorOf, type Cmd, type LogEntry, type LogEvent, type Mirror, type Msg, type Who } from "./protocol";
 
 /** Was die Decks-Ansicht braucht, gleich für Host (echtes Studio) und Gast (Spiegel) */
@@ -172,12 +172,13 @@ export function useTogether(chain: Chain, initial: MixView) {
   const sending = useRef(false);
   const pendingRes = useRef(new Map<number, (n: string | null) => void>());
   const sendFiles = useCallback(async () => {
-    if (who !== "guest" || sending.current || !link.open || !have.current) return;
+    if (who !== "guest" || sending.current || !link.open || !have.current) { dbg("guest", "sendFiles skip", { sending: sending.current, open: link.open, have: !!have.current }); return; }
     sending.current = true;
     try {
       for (const p of minePositions) {
         const slot = session.state.slots[p];
-        if (have.current.has(p) || slot?.status !== "ready" || !slot.file || !slot.analysis) continue;
+        if (have.current.has(p) || slot?.status !== "ready" || !slot.file || !slot.analysis) { dbg("guest", "skip", p, slot?.status); continue; }
+        dbg("guest", "sending", p);
         const buf = await slot.file.arrayBuffer();
         // Analyse geht mit (Lumas Browser muss nicht neu rechnen); als Bytes, weil sie größer als eine Nachricht sein kann
         const meta = encodeMeta({ analysis: slot.analysis, peaks: slot.peaks ?? [] });
