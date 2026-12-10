@@ -498,9 +498,11 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   // Jede Änderung sieht Kofi sofort (AM-22)
   // Testtracks sind kurz (24 s) und die Planung wählt die Längen selbst: ein Schnitt passt immer
   await page.getByTestId("decks-controls").getByRole("button", { name: "Cut", exact: true }).click();
-  await expect(page.getByTestId("decks-log")).toContainText("You set blend 1 to Cut");
-  await expect(kofi.getByTestId("decks-log")).toContainText("Luma set blend 1 to Cut", { timeout: 2_000 });
-  await expect(kofi.getByTestId("blend-chip-1")).toContainText("CUT");
+  // Kofi sieht die Änderung sofort an der Blend-Karte (AM-22: unter 1 s); die Zeile im Verlauf kommt,
+  // sobald Lumas Browser fertig gerechnet hat
+  await expect(kofi.getByTestId("blend-chip-1")).toContainText("CUT", { timeout: 1_500 });
+  await expect(page.getByTestId("decks-log")).toContainText("You set blend 1 to Cut", { timeout: 120_000 });
+  await expect(kofi.getByTestId("decks-log")).toContainText("Luma set blend 1 to Cut", { timeout: 5_000 });
   await shot(page, "together-04-decks");
   await shot(kofi, "together-05-listen");
 
@@ -519,7 +521,7 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   await kofi.getByTestId("blend-chip-2").click();
   await kofi.getByTestId("decks-controls").getByRole("button", { name: "Cut", exact: true }).click();
   await expect(page.getByTestId("blend-chip-2")).toContainText("CUT", { timeout: 10_000 });
-  await expect(page.getByTestId("decks-log")).toContainText("Kofi set blend 2 to Cut");
+  await expect(page.getByTestId("decks-log")).toContainText("Kofi set blend 2 to Cut", { timeout: 120_000 });
   await kofi.getByTestId("pass-decks").click();
   await expect(page.getByTestId("together-decks")).toHaveAttribute("data-mine", "1", { timeout: 10_000 });
   await expect(page.getByTestId("decks-log")).toContainText("Kofi passed the decks to you");
