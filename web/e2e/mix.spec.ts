@@ -493,7 +493,7 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   await expect(page.getByTestId("together-decks")).toHaveAttribute("data-mine", "1", { timeout: 300_000 });
   await expect(kofi.getByTestId("together-decks")).toHaveAttribute("data-mine", "0", { timeout: 30_000 });
   await expect(kofi.getByRole("heading", { name: /Luma has/ })).toBeVisible();
-  await expect(kofi.getByTestId("decks-controls")).toBeDisabled();
+  await expect(kofi.getByTestId("decks-controls").getByRole("button", { name: "Quick" })).toBeDisabled();
 
   // Jede Änderung sieht Kofi sofort (AM-22)
   // Testtracks sind kurz (24 s): 8 Takte passen immer
