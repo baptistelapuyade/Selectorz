@@ -1,9 +1,9 @@
 // Mix-Mails (Boards MailMixLink, MailMixTracks, MailMixPressed, MailMixReminder, MailMixApproved, MailMixChange,
-// MailMixLinkBroken; jeweils Handy und Desktop).
+// MailMixLinkBroken, MailMixPaused; jeweils Handy und Desktop).
 // Aufbau wie die übrigen Mix-Mails: Eyebrow, zweizeilige Überschrift, dunkle Karte mit Platte, ein Button.
 import { firstName } from "@/lib/chains";
 
-export type MixMailKind = "mix_link" | "mix_tracks_reminder" | "mix_sent" | "mix_reminder" | "mix_approved" | "mix_change" | "mix_link_broken";
+export type MixMailKind = "mix_link" | "mix_tracks_reminder" | "mix_sent" | "mix_reminder" | "mix_approved" | "mix_change" | "mix_link_broken" | "mix_paused";
 export type MixMailMix = {
   length_s?: number | null;
   note?: string | null;
@@ -125,6 +125,20 @@ export function mixMail(kind: MixMailKind, d: MixMailData, site: string) {
     body = "SoundCloud may have blocked it, or the link changed. Paste a new private link, Mixcloud works too. Nothing is public.";
     cta = "Send a new link";
     url = `${site}/mix/${d.chain.id}?then=press`;
+    why = withOther;
+    labelColor = "#F0532A";
+  } else if (kind === "mix_paused") {
+    // Die andere Person hat das Ja zur Selection zurückgenommen (PO 10.12.)
+    subject = `${o} took ${title} off for now`;
+    preview = "The mix is saved. Nothing is public.";
+    eyebrow = "AUTOMIX · PAUSED";
+    head = ["Paused", "for now."];
+    label = `${o.toUpperCase()} TOOK BACK THE YES`;
+    big = `${title} is off both pages`;
+    meta = "Selection, mix and story link";
+    body = "Your blends are saved, keep mixing if you like. Sending is paused. When you both say yes to the selection again, the mix picks up where it was, and an approved mix goes live right away.";
+    cta = "Open the selection";
+    url = `${site}/chain/${d.chain.id}`;
     why = withOther;
     labelColor = "#F0532A";
   } else if (kind === "mix_link") {

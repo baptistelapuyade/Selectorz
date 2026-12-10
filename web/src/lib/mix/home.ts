@@ -11,7 +11,7 @@ export type RoundMix = {
   length_s: number | null;
   change: { blend: number; kind: ChangeKind | null; note: string | null } | null;
 };
-export type MixHomeKind = "pill" | "mixing" | "wait" | "mixed" | "public";
+export type MixHomeKind = "pill" | "mixing" | "wait" | "mixed" | "public" | "paused";
 export type MixHome = {
   kind: MixHomeKind;
   label: string;
@@ -29,12 +29,15 @@ const days = (iso: string | null, now: number) => (iso ? Math.max(0, Math.floor(
  * Für fertige Runden: was Home zum Mix zeigt. null = kein Mix-Thema
  * (Runde nicht fertig, oder ohne Mix noch nicht öffentlich: dann gilt der normale Status).
  */
-export function mixHome(r: { id: string; state: string; public?: boolean; other: { name: string } | null; mix?: RoundMix | null }, now = Date.now()): MixHome | null {
+export function mixHome(r: { id: string; state: string; public?: boolean; my_yes?: boolean; other: { name: string } | null; mix?: RoundMix | null }, now = Date.now()): MixHome | null {
   if (r.state !== "completed") return null;
   const other = firstName(r.other?.name ?? "");
   const m = r.mix;
-  // Ohne Mix bietet Home das Mixen erst an, wenn die Selection öffentlich ist; ein Mix kann auch vorher entstehen
+  // Ohne Mix bietet Home das Mixen erst an, wenn die Selection öffentlich ist (AM-01)
   if (!m && !r.public) return null;
+  // Zurückgezogen, während es einen Mix gibt (PO 10.12.): pausiert, bis wieder beide Ja sagen
+  if (m && !r.public)
+    return { kind: "paused", label: "Paused", action: m.i_mix && m.state !== "approved" ? { label: "Back to the mix", mobile: "Continue on your laptop", href: `/mix/${r.id}` } : { label: "Open the selection", mobile: "Open the selection", href: `/chain/${r.id}` }, sub: `${r.my_yes === false ? "You" : other} took back the yes · needs both yeses again`, turn: false };
   if (!m) return { kind: "public", label: "Public", action: { label: "Press it into a mix", mobile: "Press it into a mix", href: `/mix/${r.id}` }, sub: null, turn: false };
   switch (m.state) {
     case "draft":

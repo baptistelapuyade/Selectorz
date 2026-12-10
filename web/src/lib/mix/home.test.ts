@@ -9,8 +9,11 @@ describe("Mix-Stand auf Home", () => {
   it("zeigt nichts für Runden, die nicht fertig oder nicht öffentlich sind", () => {
     expect(mixHome({ ...base, state: "active" })).toBeNull();
     expect(mixHome({ ...base, public: false })).toBeNull();
-    // ein Mix kann schon vor der Veröffentlichung entstehen
-    expect(mixHome({ ...base, public: false, mix: mix({ state: "sent", i_mix: false }) })).toMatchObject({ label: "Needs a yes" });
+    // Mix da, Selection zurückgezogen: pausiert, für beide (PO 10.12.)
+    expect(mixHome({ ...base, public: false, my_yes: true, mix: mix({ state: "sent", i_mix: false }) })).toMatchObject({ kind: "paused", label: "Paused", sub: "Kofi took back the yes · needs both yeses again", turn: false, action: { label: "Open the selection", href: "/chain/c1" } });
+    expect(mixHome({ ...base, public: false, my_yes: false, mix: mix({ state: "approved" }) })).toMatchObject({ kind: "paused", sub: "You took back the yes · needs both yeses again", action: { href: "/chain/c1" } });
+    // wer mixt, kann in der Pause weiter formen
+    expect(mixHome({ ...base, public: false, my_yes: true, mix: mix({ state: "pressed" }) })).toMatchObject({ kind: "paused", action: { label: "Back to the mix", href: "/mix/c1" } });
   });
 
   it("bietet bei öffentlichen Runden ohne Mix „Press it into a mix“ an", () => {

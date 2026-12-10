@@ -131,6 +131,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
 
   const sent = mixState === "sent" || mixState === "approved";
   const approved = mixState === "approved";
+  const paused = !!mix.paused;
   const [copied, setCopied] = useState(false);
   const copy = async () => { try { await navigator.clipboard.writeText(selectionUrl(chainId)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* gesperrt */ } };
 
@@ -183,13 +184,18 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                 <span className="text-[72px] font-extrabold leading-[0.86] tracking-[-0.06em]">Fresh off the press.</span>
                 <span className="text-[15px] text-night-t2">{pressedLine(title, duration, tracks.length, blends)}</span>
               </div>
-              {approved ? (
+              {paused ? (
+                <span role="status" className="appear mt-[38px] flex items-start gap-2.5 rounded-[12px] bg-night-surface px-3.5 py-2.5 text-[13px] leading-[1.4]" style={{ boxShadow: `inset 3px 0 0 ${otherColor ?? colors.B}` }} data-testid="press-paused">
+                  <span className="mt-1 box-border h-[9px] w-[9px] flex-none rounded-full border-[1.5px] border-dashed border-night-t1" />
+                  <span><b>{mix.paused_by_me ? `You took back the yes for ${title}.` : `${other} took back the yes for ${title}.`}</b> Keep mixing, your blends are saved. Sending opens again when you both say yes.</span>
+                </span>
+              ) : approved ? (
                 <span role="status" className="appear mt-[38px] flex items-center gap-2.5 rounded-[12px] bg-night-surface px-3.5 py-2.5 text-[13px]" style={{ boxShadow: `inset 3px 0 0 ${otherColor ?? colors.B}` }} data-testid="press-approved">
                   <span className="h-2 w-2 flex-none rounded-full" style={{ background: otherColor ?? colors.B }} />
                   <span><b>{other} approved.</b>&nbsp;{title} is live on both pages.</span>
                 </span>
               ) : null}
-              <div className={`appear ${approved ? "mt-3" : "mt-[100px]"}`}>
+              <div className={`appear ${approved || paused ? "mt-3" : "mt-[100px]"}`}>
                 <span className="block pb-2.5 font-mono text-[10px] tracking-[0.12em] text-night-t2">GET IT OUT THERE · STAYS HERE UNTIL YOU LEAVE</span>
                 <ul data-testid="press-actions">
                   <Row title="Download" sub={`MP3 320 · ${sizes.mp3} MB, or WAV · ${sizes.wav} MB`} testid="row-download">
@@ -214,18 +220,19 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                   <Row
                     title={`Send to ${other}`}
                     testid="row-send"
-                    sub={sent ? (mixState === "approved" ? "Approved · live on both pages" : `${sentLabel(sentAt)} · reminder in 3 days if ${other} hasn’t listened`) : "Listens on the private link, then says yes"}
-                    locked={!sent && link?.status !== "ok" ? "After the link" : undefined}
+                    sub={paused ? "Paused · no reminder while it’s paused" : sent ? (mixState === "approved" ? "Approved · live on both pages" : `${sentLabel(sentAt)} · reminder in 3 days if ${other} hasn’t listened`) : "Listens on the private link, then says yes"}
+                    locked={!paused && !sent && link?.status !== "ok" ? "After the link" : undefined}
                   >
-                    {sent ? (mixState === "approved" ? <Done /> : <span className="text-[13px] text-night-t2">Waiting</span>)
+                    {paused ? <span className="flex items-center gap-1.5 text-[13px] text-night-t2"><Lock />Paused</span>
+                      : sent ? (mixState === "approved" ? <Done /> : <span className="text-[13px] text-night-t2">Waiting</span>)
                       : link?.status === "ok" ? <Primary onClick={() => setPanel("send")}>Send</Primary> : null}
                   </Row>
-                  <Row title="Make a story" sub={`Story card of the mix, @${other.toLowerCase()} tagged`} locked={approved ? undefined : `After ${other} approves`} testid="row-story">
+                  <Row title="Make a story" sub={`Story card of the mix, @${other.toLowerCase()} tagged`} locked={approved && !paused ? undefined : `After ${other} approves`} testid="row-story">
                     {/* neuer Tab: der gepresste Mix bleibt hier im Speicher */}
-                    {approved && <a href={`/s/${chainId}?story=mix`} target="_blank" rel="noopener" className="flex h-[34px] items-center rounded-full border-[1.5px] border-ink-2 px-3.5 text-[13px] font-semibold">Open</a>}
+                    {approved && !paused && <a href={`/s/${chainId}?story=mix`} target="_blank" rel="noopener" className="flex h-[34px] items-center rounded-full border-[1.5px] border-ink-2 px-3.5 text-[13px] font-semibold">Open</a>}
                   </Row>
-                  <Row title="Copy link" sub={selectionUrl(chainId).replace(/^https?:\/\//, "")} locked={approved ? undefined : `After ${other} approves`} testid="row-copy">
-                    {approved && <Pill onClick={() => void copy()} done={copied}>{copied ? "Copied" : "Copy"}</Pill>}
+                  <Row title="Copy link" sub={selectionUrl(chainId).replace(/^https?:\/\//, "")} locked={approved && !paused ? undefined : `After ${other} approves`} testid="row-copy">
+                    {approved && !paused && <Pill onClick={() => void copy()} done={copied}>{copied ? "Copied" : "Copy"}</Pill>}
                   </Row>
                 </ul>
               </div>

@@ -71,4 +71,13 @@ describe("Mix-Mails Schritt 6 (Boards MailMixPressed, MailMixReminder, MailMixAp
     expect(m.html).toContain("soundcloud.com/luma/slow-sunday/s-7Hq2Kx");
     expect(m.html).toContain('href="https://x.art/mix/c1?then=press"');
   });
+
+  it("Pausiert: an die andere Person, neutral, Button zur Selection (PO 10.12.)", () => {
+    const m = mixMail("mix_paused", toLuma, "https://x.art");
+    expect(m.subject).toBe("Kofi took Slow Sunday off for now");
+    expect(m.html).toContain("KOFI TOOK BACK THE YES");
+    expect(m.html).toContain("Slow Sunday is off both pages");
+    expect(m.text).toContain("an approved mix goes live right away");
+    expect(m.html).toContain('href="https://x.art/chain/c1"');
+  });
 });

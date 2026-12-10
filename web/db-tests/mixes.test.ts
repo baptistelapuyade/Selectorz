@@ -61,17 +61,19 @@ describe("Automix: Mix anlegen und laden", () => {
     const { rows } = await as(a, (q) => q("select * from public.start_chain('Half', $1, $2, $3, '', $4)", [t1.url, t1.title, t1.artist, randomUUID()]));
     await as(b, (q) => q("select public.join_chain($1, $2, $3, $4, '', $5)", [rows[0].invite_token, t2.url, t2.title, t2.artist, randomUUID()]));
     await expectError(start(a, rows[0].chain_id), /not_ready/);
-    // Fertig, aber noch nicht öffentlich: mixen geht, öffentlich wird nichts
+    // Fertig, aber noch nicht von beiden freigegeben: noch kein Mix (Weg 1, 10.12.)
     const outsider = await newUser("Mara");
     await expectError(start(outsider, c), /not_allowed/);
+    await expectError(start(a, c), /not_public/);
+    await approveSel(a, c);
+    await expectError(start(b, c), /not_public/);
+    await approveSel(b, c);
     const m = await start(a, c);
     expect(await start(a, c)).toBe(m);
     expect(await start(b, c)).toBe(m);
     const v = await view(a, c);
-    expect(v).toMatchObject({ id: m, mode: "one", state: "draft", i_mix: true, recipe_version: 0 });
+    expect(v).toMatchObject({ id: m, mode: "one", state: "draft", i_mix: true, recipe_version: 0, paused: false });
     await press(a, m); await send(a, m); await rpc(b, "select public.approve_mix($1)", [m]);
-    expect(await pub(c)).toBeNull();
-    await approveSel(a, c); await approveSel(b, c);
     expect(await pub(c)).toMatchObject({ id: m });
     expect((await view(b, c)).i_mix).toBe(false);
     expect(await view(outsider, c)).toBeNull();
@@ -404,5 +406,88 @@ describe("Automix: Mails", () => {
     const ev = await claim(m);
     expect(ev.map((e) => e.kind)).toEqual(["mix_change"]);
     expect((await events(m)).find((e) => e.kind === "mix_sent")?.status).toBe("skipped");
+  });
+});
+
+describe("Automix: Ja zur Selection zurückziehen pausiert den Mix (PR 8a)", () => {
+  const withdraw = (u: string, c: string) => as(u, (q) => q("select public.set_chain_approval($1, false)", [c]));
+
+  it("X21: pausiert sperrt Senden, Freigeben, Änderungswunsch und „Tell“; Formen und Pressen gehen weiter", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c);
+    await withdraw(b, c);
+    expect(await view(a, c)).toMatchObject({ paused: true, paused_by_me: false });
+    expect(await view(b, c)).toMatchObject({ paused: true, paused_by_me: true });
+    // Ein bestehender Mix lässt sich weiter öffnen, formen und pressen
+    expect(await start(a, c)).toBe(m);
+    await save(a, m, { blends: [] }, (await view(a, c)).recipe_version);
+    await press(a, m);
+    await expectError(send(a, m), /paused/);
+    await approveSel(b, c);
+    await send(a, m);
+    await withdraw(a, c);
+    await expectError(rpc(b, "select public.approve_mix($1)", [m]), /paused/);
+    await expectError(rpc(b, "select public.request_mix_change($1, 2, null, null)", [m]), /paused/);
+    await expectError(rpc(b, "select public.report_mix_link($1)", [m]), /paused/);
+    await approveSel(a, c);
+    await rpc(b, "select public.approve_mix($1)", [m]);
+    expect((await view(b, c)).state).toBe("approved");
+  });
+
+  it("X22: keine Erinnerung, solange pausiert; die schon wartende Senden-Mail wird übersprungen", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c);
+    await press(a, m); await send(a, m);
+    await withdraw(b, c);
+    await admin((q) => q("update public.mixes set sent_at = now() - interval '4 days' where id = $1", [m]));
+    await admin((q) => q("select public.queue_mix_reminders()"));
+    expect((await events(m)).filter((e) => e.kind === "mix_reminder")).toHaveLength(0);
+    const ev = await claim(m);
+    expect(ev.map((e) => e.kind)).toEqual(["mix_paused"]);
+    expect((await events(m)).find((e) => e.kind === "mix_sent")?.status).toBe("skipped");
+    // Wieder beide Ja: Erinnerung kommt wieder in Frage
+    await approveSel(b, c);
+    await admin((q) => q("select public.queue_mix_reminders()"));
+    expect((await events(m)).filter((e) => e.kind === "mix_reminder")).toHaveLength(1);
+  });
+
+  it("X23: genau eine Mail pro Zurückziehen an die andere Person; ohne Mix keine Mail", async () => {
+    const { a, b, c } = await setup();
+    // Ohne Mix: Zurückziehen schickt nichts
+    await withdraw(b, c); await approveSel(b, c);
+    const m = await start(a, c);
+    await withdraw(b, c);
+    await withdraw(b, c); // zweimal Nein ändert nichts
+    let ev = await claim(m);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]).toMatchObject({ kind: "mix_paused", to: `${a}@example.com` });
+    // Wer selbst zurückzieht, bekommt keine Mail; ein zweites Zurückziehen später gibt eine zweite
+    await approveSel(b, c);
+    await withdraw(a, c);
+    ev = await claim(m);
+    expect(ev.map((e) => [e.kind, e.to])).toEqual([["mix_paused", `${b}@example.com`]]);
+    // Veraltet: ist die Selection beim Versand schon wieder öffentlich, entfällt die Mail
+    await approveSel(a, c);
+    await withdraw(b, c);
+    await approveSel(b, c);
+    expect(await claim(m)).toHaveLength(0);
+    expect((await events(m)).filter((e) => e.kind === "mix_paused").at(-1)?.status).toBe("skipped");
+  });
+
+  it("X24: ein freigegebener Mix verschwindet in der Pause von allen Seiten und kommt nach beiden Ja ohne neue Freigabe zurück", async () => {
+    const { a, b, c, ha, hb } = await setup();
+    const m = await start(a, c);
+    await press(a, m); await send(a, m); await rpc(b, "select public.approve_mix($1)", [m]);
+    expect(await pub(c)).toMatchObject({ id: m });
+    await withdraw(a, c);
+    expect(await pub(c)).toBeNull();
+    expect(await onProfile(ha)).toEqual([]);
+    expect(await onProfile(hb)).toEqual([]);
+    expect((await view(b, c)).state).toBe("approved");
+    await approveSel(a, c);
+    expect(await pub(c)).toMatchObject({ id: m });
+    expect((await onProfile(ha)).map((x) => x.id)).toEqual([m]);
+    expect((await onProfile(hb)).map((x) => x.id)).toEqual([m]);
+    expect((await events(m)).filter((e) => e.kind === "mix_approved")).toHaveLength(1);
   });
 });

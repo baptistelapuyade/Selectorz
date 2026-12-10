@@ -190,11 +190,13 @@ export function Complete({ c, onChange }: { c: Chain; onChange: (c: Chain) => vo
             <span aria-hidden className="flex h-8 items-center gap-[3px] overflow-hidden md:h-10">
               {bars.map((b, i) => <span key={i} className="w-1.5 flex-none rounded-[3px] md:w-[7px] md:rounded-[4px]" style={{ height: b.h, background: b.color, opacity: b.o }} />)}
             </span>
-            <button type="button" disabled={!AUTOMIX_ON || mixing} onClick={press} className={`cta flex h-14 items-center justify-between rounded-full px-[22px] text-[16px] font-extrabold text-night-bg md:h-[60px] md:px-[26px] md:text-[17px] ${AUTOMIX_ON ? "" : "opacity-60"}`}
+            <button type="button" disabled={!AUTOMIX_ON || mixing || !c.public} onClick={press} className={`cta flex h-14 items-center justify-between rounded-full px-[22px] text-[16px] font-extrabold text-night-bg md:h-[60px] md:px-[26px] md:text-[17px] ${AUTOMIX_ON && c.public ? "" : "opacity-60"}`}
               style={{ background: `linear-gradient(90deg, ${col.A}, ${col.B})` }}>
               Press it into a mix <span aria-hidden className="cta-arrow">→</span>
             </button>
-            {AUTOMIX_ON ? (
+            {AUTOMIX_ON && !c.public ? (
+              <span className="text-[13px] leading-[1.4] text-night-t2" data-testid="mix-needs-yes">Opens when you both say yes. A mix goes public, so it needs both of you.</span>
+            ) : AUTOMIX_ON ? (
               <span className="text-[13px] leading-[1.4] text-night-t2 md:hidden">Best on a laptop. We email you the link.</span>
             ) : (
               <span className="text-[13px] leading-[1.4] text-night-t2">Coming soon. Automix arrives in a later update.</span>
