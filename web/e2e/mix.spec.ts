@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { wav } from "./fixtures/wav";
-import { asUser, completedChain, fresh, liveProfileUser, login, userId } from "./helpers";
+import { asUser, completedChain, db, fresh, liveProfileUser, login, userId } from "./helpers";
 import { waitForMail } from "./mailpit";
 
 // Automix Schritt 3: Platten laden, Ask Kofi, Handy-Einstieg (Plan „Automix Alpha“, AM-01 bis AM-06).
@@ -558,6 +558,9 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   await shot(page, "together-09-live");
 
   // Ohne zweite Freigabe live: Kofi bekommt die Live-Mail und landet auf seiner Seite (AM-23)
+  // Genau ein Live-Ereignis für Kofi, und es geht raus
+  const liveEv = async () => (await db.query("select n.kind, n.status, n.attempts, a.notify_mix, a.notify_email, m.state from public.notification_events n join public.accounts a on a.id = n.recipient_id join public.mixes m on m.id = n.mix_id where n.chain_id = $1 and n.kind = 'mix_live'", [chain])).rows;
+  await expect.poll(async () => JSON.stringify(await liveEv()), { timeout: 30_000 }).toContain('"status":"sent"');
   const liveMail = await waitForMail(kofiMail, /^Slow Sunday is live on both pages$/);
   expect(liveMail.html).toContain("LUMA ADDED THE LINK");
   await expect(kofi2).toHaveURL(new RegExp(`/mix/${chain}/listen$`), { timeout: 15_000 });
