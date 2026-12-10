@@ -496,11 +496,11 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   await expect(kofi.getByTestId("decks-controls").getByRole("button", { name: "Quick" })).toBeDisabled();
 
   // Jede Änderung sieht Kofi sofort (AM-22)
-  // Testtracks sind kurz (24 s): 8 Takte passen immer
-  await page.getByTestId("decks-controls").getByRole("button", { name: "8", exact: true }).click();
-  await expect(page.getByTestId("decks-log")).toContainText("You set blend 1 to 8 bars");
-  await expect(kofi.getByTestId("decks-log")).toContainText("Luma set blend 1 to 8 bars", { timeout: 2_000 });
-  await expect(kofi.getByTestId("blend-chip-1")).toContainText("8 BARS");
+  // Testtracks sind kurz (24 s) und die Planung wählt die Längen selbst: ein Schnitt passt immer
+  await page.getByTestId("decks-controls").getByRole("button", { name: "Cut", exact: true }).click();
+  await expect(page.getByTestId("decks-log")).toContainText("You set blend 1 to Cut");
+  await expect(kofi.getByTestId("decks-log")).toContainText("Luma set blend 1 to Cut", { timeout: 2_000 });
+  await expect(kofi.getByTestId("blend-chip-1")).toContainText("CUT");
   await shot(page, "together-04-decks");
   await shot(kofi, "together-05-listen");
 
