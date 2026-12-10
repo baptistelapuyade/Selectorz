@@ -14,7 +14,7 @@ const INK = "#111111";
 const PAPER = "#EDEDEA";
 const GREY = "#A6A6AC";
 
-function fonts() {
+export function fonts() {
   const sans = getComputedStyle(document.body).fontFamily;
   const probe = document.createElement("span");
   probe.className = "font-mono";
@@ -38,7 +38,7 @@ function capMiddle(x: Ctx, cy: number) {
   return cy + x.measureText("H").actualBoundingBoxAscent / 2;
 }
 
-function arrow(x: Ctx, cx: number, cy: number, color: string, down = false) {
+export function arrow(x: Ctx, cx: number, cy: number, color: string, down = false) {
   x.save();
   x.strokeStyle = color;
   x.lineWidth = 6.6;
@@ -57,7 +57,7 @@ function arrow(x: Ctx, cx: number, cy: number, color: string, down = false) {
 }
 
 // Landeplatz für den Link-Sticker: nur die Adresse in einer halbtransparenten Pille
-function pill(x: Ctx, left: number, top: number, sans: string, bg: string, fg: string) {
+export function pill(x: Ctx, left: number, top: number, sans: string, bg: string, fg: string) {
   x.font = `600 36px ${sans}`;
   const w = x.measureText(SITE).width + 72 + 36;
   x.fillStyle = bg;

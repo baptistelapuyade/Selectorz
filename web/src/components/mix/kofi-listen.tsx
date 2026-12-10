@@ -3,17 +3,17 @@
 // KofiApproveChanged / DeskKofiApproveChanged (neu gesendet), KofiChange2 / DeskKofiChange2 (Änderung wünschen),
 // KofiChangeSent / DeskKofiChangeSent (gesendet), KofiLive2 / DeskKofiLive3 (live), KofiLinkBroken2 (Link spielt nicht).
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { track as log } from "@/components/analytics";
 import { approveMix, hideMix, reportMixLink, requestMixChange } from "@/app/(build)/mix/actions";
-import { soundcloudApi } from "@/components/profile/player";
 import { Record as Sleeve } from "@/components/selection/record";
 import { firstName, type Chain } from "@/lib/chains";
 import { inkOn } from "@/lib/color";
 import { CHANGE_KINDS, changeShort, initials, mixRows, type ChangeKind } from "@/lib/mix/kofi";
 import { clockLong } from "@/lib/mix/press";
 import type { MixView } from "@/lib/mix/types";
-import { embedSrc, providerOf } from "@/lib/profile";
+import { providerOf } from "@/lib/profile";
+import { useEmbed } from "./embed";
 import { palette, selectionPath, selectionTitle, selectionUrl } from "@/lib/selection";
 
 type View = "approve" | "change" | "sent" | "live" | "broken";
@@ -310,37 +310,6 @@ function DeskList({ ctx, mark, label, pick, pickKind, onBlend }: { ctx: Ctx; mar
   );
 }
 
-// ───────── Player: lädt das Widget erst nach dem Tippen (Einwilligung), springt zu Blends ─────────
-function useEmbed(link: string | null) {
-  const [on, setOn] = useState(false);
-  const [start, setStart] = useState(0);
-  const frame = useRef<HTMLIFrameElement>(null);
-  const sc = link ? providerOf(link) === "soundcloud" : false;
-  const seek = (sec: number) => {
-    if (!on) { setStart(sec); setOn(true); log("media_opened", { provider: link ? providerOf(link) : "none" }); return; }
-    if (sc && frame.current) void soundcloudApi().then((SC) => { if (SC && frame.current) SC.Widget(frame.current).seekTo(sec * 1000); }).catch(() => {});
-  };
-  useEffect(() => {
-    if (!on || !sc || !start || !frame.current) return;
-    const el = frame.current;
-    let gone = false;
-    void soundcloudApi().then((SC) => {
-      if (gone || !SC) return;
-      const w = SC.Widget(el);
-      let done = false;
-      const jump = () => { if (!done) { done = true; w.seekTo(start * 1000); } };
-      w.bind(SC.Widget.Events.READY, () => w.seekTo(start * 1000));
-      w.bind(SC.Widget.Events.PLAY, jump);
-      w.bind(SC.Widget.Events.PLAY_PROGRESS, jump);
-    }).catch(() => {});
-    return () => { gone = true; };
-  }, [on, sc, start]);
-  const iframe = on && link ? (
-    <iframe ref={frame} title="Mix player" src={embedSrc(link, start) ?? undefined} allow="autoplay" className="h-[120px] w-full rounded-lg border-0" data-testid="mix-embed" />
-  ) : null;
-  return { on, seek, iframe };
-}
-
 function MobilePlayer({ link, title, meta, service }: { link: string | null; title: string; meta: string; service: string }) {
   const p = useEmbed(link);
   return (
@@ -544,13 +513,13 @@ function LiveView({ ctx, justNow, hidden, copied, onCopy, onHide, busy, error }:
         </section>
         <span className="mx-4 mt-[22px] font-mono text-[10px] tracking-[0.12em] text-ok">{stamp}</span>
         <h1 className="mx-4 mt-2.5 text-[46px] font-extrabold leading-[0.88] tracking-[-0.055em]">It’s out. On both pages.</h1>
-        <p className="mx-4 mt-3 text-[15px] leading-[1.45] text-ink-2">{L} gets a ping. {title} now sits under Mixes on both your pages.</p>
+        <p className="mx-4 mt-3 text-[15px] leading-[1.45] text-ink-2">{L} gets a ping. {title} now sits under Played with on both your pages.</p>
         <section className="mx-4 mt-[18px] flex flex-col gap-2">
           {pages.map(({ p, other, handle }) => (
             <span key={p.role} className="flex items-center gap-3 rounded-[18px] bg-surface p-3 shadow-[0_1px_2px_rgba(17,17,17,0.06),0_16px_40px_rgba(17,17,17,0.07)]">
               <span className="press-disc flex h-[38px] w-[38px] flex-none items-center justify-center rounded-full"><span className="h-3.5 w-3.5 rounded-full" style={{ background: `linear-gradient(90deg, ${ctx.col.A} 50%, ${ctx.col.B} 50%)` }} /></span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex items-center gap-1.5 font-mono text-[9px] tracking-[0.12em] text-ink-3"><span className="h-2 w-2 rounded-full" style={{ background: ctx.col[p.role] }} />{handle} · MIXES</span>
+                <span className="flex items-center gap-1.5 font-mono text-[9px] tracking-[0.12em] text-ink-3"><span className="h-2 w-2 rounded-full" style={{ background: ctx.col[p.role] }} />{handle} · PLAYED WITH</span>
                 <span className="truncate text-[15px] font-semibold">{title} <span className="font-normal text-ink-3">· with {other.name}</span></span>
               </span>
               <span className="rounded-full bg-lime px-[7px] py-[3px] font-mono text-[9px] tracking-[0.12em]">NEW</span>
@@ -559,8 +528,8 @@ function LiveView({ ctx, justNow, hidden, copied, onCopy, onHide, busy, error }:
         </section>
         <span className="mx-4 mt-4">{take}</span>
         <div className="mt-auto flex flex-col gap-2.5 border-t border-line px-4 pb-6 pt-[18px]">
-          <Link href={selectionPath(chain.id)} className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]">Share the mix <ArrowR /></Link>
-          <span className="text-center text-[12px] text-ink-3">Story formats, WhatsApp or just the link</span>
+          <Link href={`${selectionPath(chain.id)}?story=mix`} className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]">Share the mix <ArrowR /></Link>
+          <span className="text-center text-[12px] text-ink-3">A story for Instagram, or just the link</span>
           <button type="button" onClick={onCopy} className="flex h-[50px] items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold md:h-[52px] md:px-[22px]">{copied ? "Copied" : "Copy link"}</button>
         </div>
       </div>
@@ -572,7 +541,7 @@ function LiveView({ ctx, justNow, hidden, copied, onCopy, onHide, busy, error }:
           <div className="flex flex-col gap-[18px]">
             <span className="font-mono text-[10px] tracking-[0.12em] text-ok">{stamp}</span>
             <h1 className="text-[72px] font-extrabold leading-[0.86] tracking-[-0.06em]">It’s out. On both pages.</h1>
-            <p className="text-[17px] leading-[1.5] text-ink-2">{L} gets a ping. {title} now sits under Mixes on both your pages.</p>
+            <p className="text-[17px] leading-[1.5] text-ink-2">{L} gets a ping. {title} now sits under Played with on both your pages.</p>
             <span className="flex gap-3">
               {pages.map(({ p, other }) => (
                 <div key={p.role} className="flex-1 overflow-hidden rounded-2xl border border-line bg-surface">
@@ -581,7 +550,7 @@ function LiveView({ ctx, justNow, hidden, copied, onCopy, onHide, busy, error }:
                     <span className="truncate font-mono text-[10px] tracking-[0.12em] text-ink-3">SELECTORZ.ART/{(p.handle ?? "").toUpperCase()}</span>
                   </div>
                   <div className="flex flex-col gap-2.5 p-3.5">
-                    <span className="flex items-center justify-between"><span className="text-[15px] font-semibold">Mixes</span><span className="rounded-full bg-lime px-[7px] py-[3px] font-mono text-[9px] tracking-[0.12em]">NEW</span></span>
+                    <span className="flex items-center justify-between"><span className="text-[15px] font-semibold">Played with</span><span className="rounded-full bg-lime px-[7px] py-[3px] font-mono text-[9px] tracking-[0.12em]">NEW</span></span>
                     <span className="flex items-center gap-3 rounded-[12px] bg-night-bg p-2.5 text-night-t1">
                       <span className="press-disc flex h-11 w-11 flex-none items-center justify-center rounded-full"><span className="h-4 w-4 rounded-full" style={{ background: `linear-gradient(90deg, ${ctx.col.A} 50%, ${ctx.col.B} 50%)` }} /></span>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="truncate text-[15px] font-extrabold tracking-[-0.02em]">{title}</span><span className="truncate text-[11px] text-night-t2">with {other.name} · {Math.round(ctx.len / 60)} min</span></span>
@@ -591,10 +560,10 @@ function LiveView({ ctx, justNow, hidden, copied, onCopy, onHide, busy, error }:
               ))}
             </span>
             <span className="mt-1.5 flex items-center gap-2.5">
-              <Link href={selectionPath(chain.id)} className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]">Share the mix <ArrowR /></Link>
+              <Link href={`${selectionPath(chain.id)}?story=mix`} className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg disabled:opacity-40 md:px-[26px]">Share the mix <ArrowR /></Link>
               <button type="button" onClick={onCopy} className="flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-[14px] font-semibold">{copied ? "Copied" : "Copy link"}</button>
             </span>
-            <span className="-mt-1.5 text-[13px] text-ink-3">Share opens the story formats and your apps. Copy link is the quick one.</span>
+            <span className="-mt-1.5 text-[13px] text-ink-3">Share opens the story of the mix. Copy link is the quick one.</span>
             <span className="border-t border-line pt-3.5">{take}</span>
           </div>
         </main>

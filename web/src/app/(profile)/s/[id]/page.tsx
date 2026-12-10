@@ -38,8 +38,9 @@ async function Load({ params, searchParams }: Props) {
   const s = await getSelection(id);
   if (!s) notFound();
   const me = await myRole(id);
-  // „Make a story“ auf Home führt mit ?story=1 hierher und öffnet die Story direkt
-  return <SelectionView s={s} me={me} openStory={!!me && (await searchParams).story === "1"} />;
+  // „Make a story“ (Home, ?story=1) und „Share the mix“ (Kofis Live-Seite, Lumas Press, ?story=mix) öffnen die Story direkt
+  const story = (await searchParams).story;
+  return <SelectionView s={s} me={me} openStory={!!me && (story === "1" || (story === "mix" && !!s.mix))} />;
 }
 
 export default function SelectionPage(props: Props) {
