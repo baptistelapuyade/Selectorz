@@ -5,14 +5,14 @@
 
 create or replace function private.mix_topic_ok(p_topic text) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
-declare id uuid;
+declare v_mix uuid;
 begin
   if p_topic is null or p_topic !~ '^mix:[0-9a-fA-F-]{36}$' then return false; end if;
-  id := substring(p_topic from 5)::uuid;
+  v_mix := substring(p_topic from 5)::uuid;
   return exists (
     select 1 from public.mixes m
     join public.chain_participants p on p.chain_id = m.chain_id
-    where m.id = id and m.mode = 'together' and p.account_id = (select auth.uid())
+    where m.id = v_mix and m.mode = 'together' and p.account_id = (select auth.uid())
   );
 end $$;
 revoke all on function private.mix_topic_ok(text) from public;
