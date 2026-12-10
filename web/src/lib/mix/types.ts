@@ -30,6 +30,15 @@ export type MixView = {
   tracks_sent_at: string | null;
   tracks_reminded: boolean;
   tracks_remind_ok: boolean;
+  /** Together: ich habe die Decks */
+  decks_mine?: boolean;
+  /** Together: die andere Person hat die Decks */
+  decks_holder?: boolean;
+  decks_asked_by_me?: boolean;
+  decks_asked_by_other?: boolean;
+  decks_ask_at?: string | null;
+  ready_me?: boolean;
+  ready_count?: number;
 };
 
 export const mixPath = (chain: string) => `/mix/${chain}`;

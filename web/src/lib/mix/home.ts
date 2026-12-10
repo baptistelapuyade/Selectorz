@@ -10,6 +10,9 @@ export type RoundMix = {
   hidden: boolean;
   length_s: number | null;
   change: { blend: number; kind: ChangeKind | null; note: string | null } | null;
+  /** Together: Back to back an zwei Laptops */
+  mode?: "one" | "together";
+  invited_at?: string | null;
 };
 export type MixHomeKind = "pill" | "mixing" | "wait" | "mixed" | "public" | "paused";
 export type MixHome = {
@@ -23,6 +26,11 @@ export type MixHome = {
   turn: boolean;
 };
 
+const agoWords = (iso: string | null | undefined, now: number) => {
+  if (!iso) return "";
+  const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+};
 const days = (iso: string | null, now: number) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / 864e5)) : 0);
 
 /**
@@ -39,6 +47,11 @@ export function mixHome(r: { id: string; state: string; public?: boolean; my_yes
   if (m && !r.public)
     return { kind: "paused", label: "Paused", action: m.i_mix && m.state !== "approved" ? { label: "Back to the mix", mobile: "Continue on your laptop", href: `/mix/${r.id}` } : { label: "Open the selection", mobile: "Open the selection", href: `/chain/${r.id}` }, sub: `${r.my_yes === false ? "You" : other} took back the yes · needs both yeses again`, turn: false };
   if (!m) return { kind: "public", label: "Public", action: { label: "Press it into a mix", mobile: "Press it into a mix", href: `/mix/${r.id}` }, sub: null, turn: false };
+  // Together (Boards HomeRoundsMixLuma3_Together, M1cHomeRounds6_Together): eingeladen bzw. Einladung bekommen
+  if (m.mode === "together" && (m.state === "draft" || m.state === "pressed"))
+    return m.i_mix
+      ? { kind: "wait", label: `Waiting for ${other}`, action: { label: "Back to the session", mobile: "Back to the session", href: `/mix/${r.id}` }, sub: `Invited ${other} ${agoWords(m.invited_at, now)}`.trim(), turn: false }
+      : { kind: "pill", label: "Invited", action: { label: "Join on your laptop", mobile: "Join on your laptop", href: `/mix/${r.id}` }, sub: `${other} invited you to mix together, back to back`, turn: true };
   switch (m.state) {
     case "draft":
     case "pressed":

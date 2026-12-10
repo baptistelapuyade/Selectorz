@@ -20,8 +20,6 @@ export async function processNotifications(limit = 20): Promise<{ sent: number; 
   let sent = 0, failed = 0;
   for (const e of data as MailEvent[]) {
     const kind = e.kind as string;
-    // Together (mix_together, mix_live) bekommt seine Mails mit Schritt 8
-    if (kind === "mix_together" || kind === "mix_live") continue;
     let ok = false;
     if (e.to) {
       const mix = (e as unknown as { mix?: MixMailMix & { tracks?: { title: string }[] } }).mix;

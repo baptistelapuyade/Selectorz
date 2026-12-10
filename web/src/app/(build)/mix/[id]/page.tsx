@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { MixFlow } from "@/components/mix/mix-flow";
+import { TogetherFlow } from "@/components/mix/together/together-flow";
 import type { Chain } from "@/lib/chains";
 import { AUTOMIX_ON } from "@/lib/mix/engine";
 import type { MixView } from "@/lib/mix/types";
@@ -35,6 +36,11 @@ async function Load({ params }: Props) {
   const m = mix as MixView;
   if (!m.i_mix && m.mode === "one") redirect(`/mix/${id}/ask`);
   const site = await siteOrigin();
+  // Together: beide im selben Ablauf, fertig gemixt geht der Gast zu seiner Seite
+  if (m.mode === "together") {
+    if (!m.i_mix && m.state === "approved") redirect(`/mix/${id}/listen`);
+    return <TogetherFlow chain={chain as Chain} mix={m} email={String(claims.claims.email ?? "")} site={site} />;
+  }
   return <MixFlow chain={chain as Chain} mix={m} email={String(claims.claims.email ?? "")} site={site} />;
 }
 

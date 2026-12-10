@@ -5,7 +5,7 @@ import Link from "next/link";
 export type MixStep = 1 | 2 | 3 | 4;
 const STEPS: [MixStep, string][] = [[1, "Records"], [2, "First pass"], [3, "Shape"], [4, "Press it"]];
 
-export function MixHeader({ strip, step, reach, onStep, closeHref }: {
+export function MixHeader({ strip, step, reach, onStep, closeHref, ticks = true }: {
   /** Teile des schwarzen Streifens, mit → verbunden */
   strip: string[];
   step: MixStep;
@@ -13,6 +13,8 @@ export function MixHeader({ strip, step, reach, onStep, closeHref }: {
   reach: MixStep;
   onStep: (s: MixStep) => void;
   closeHref: string;
+  /** Together hat keinen First pass: Nummern statt Haken (Boards Together B) */
+  ticks?: boolean;
 }) {
   return (
     <>
@@ -31,7 +33,7 @@ export function MixHeader({ strip, step, reach, onStep, closeHref }: {
                 return (
                   <li key={n}><span aria-current="step" className="flex h-[34px] items-center gap-2 rounded-full bg-ink pl-1.5 pr-3.5 text-[14px] font-semibold text-bg"><span className="flex h-[22px] items-center rounded-full bg-bg px-[7px] font-mono text-[10px] text-ink">{num}</span>{t}</span></li>
                 );
-              const done = n < step;
+              const done = ticks && n < step;
               const can = n <= reach && n !== 4;
               const cls = `flex h-[34px] items-center gap-2 rounded-full border-[1.5px] pl-1.5 pr-3.5 text-[14px] font-semibold ${done ? "border-ink" : "border-field-border text-ink-3"}`;
               return (

@@ -29,6 +29,7 @@ const ERRORS: Record<string, string> = {
   bad_blend: "Pick a blend first.",
   not_public: "Mixing opens when you both say yes to the selection.",
   paused: "This mix is paused. It opens again when you both say yes to the selection.",
+  not_your_decks: "The decks just switched. Ask for them again.",
 };
 
 function fail(message: string | undefined): Fail {
@@ -150,4 +151,53 @@ export async function reportMixLink(mix: string) {
 }
 export async function hideMix(mix: string, hidden: boolean) {
   return isId(mix) ? call("hide_mix", { p_mix: mix, p_hidden: !!hidden }) : fail("not_allowed");
+}
+
+// ───────── Together, back to back (AM-20 bis AM-24) ─────────
+
+// „Invite Kofi to mix together“: Mix auf Together stellen (lädt Kofi per Mail ein) und neu laden
+export async function startTogether(chainId: string): Promise<Fail> {
+  if (!isId(chainId)) return fail("not_allowed");
+  const r = await call("start_mix", { p_chain: chainId, p_mode: "together" });
+  if (!r.ok) return r;
+  after(() => processNotifications());
+  redirect(`/mix/${chainId}`);
+}
+
+// „Switch to One of you mixes“
+export async function switchToOne(chainId: string): Promise<Fail> {
+  if (!isId(chainId)) return fail("not_allowed");
+  const r = await call("start_mix", { p_chain: chainId, p_mode: "one" });
+  if (!r.ok) return r;
+  redirect(`/mix/${chainId}`);
+}
+
+// Aktueller Stand des Mixes (Decks, Ready), nach jeder Nachricht „view“ aus dem anderen Browser
+export async function mixView(chainId: string): Promise<{ ok: true; view: unknown } | Fail> {
+  if (!isId(chainId)) return fail("not_allowed");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("mix_view", { p_chain: chainId });
+  return error ? fail(error.message) : { ok: true, view: data };
+}
+
+export async function takeDecks(mix: string): Promise<{ ok: true; mine: boolean } | Fail> {
+  if (!isId(mix)) return fail("not_allowed");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("take_decks", { p_mix: mix });
+  return error ? fail(error.message) : { ok: true, mine: !!data };
+}
+
+export async function answerDecks(mix: string, handOver: boolean) {
+  return isId(mix) ? call("answer_decks", { p_mix: mix, p_hand_over: !!handOver }) : fail("not_allowed");
+}
+
+export async function passDecks(mix: string) {
+  return isId(mix) ? call("pass_decks", { p_mix: mix }) : fail("not_allowed");
+}
+
+export async function setMixReady(mix: string, ready: boolean): Promise<{ ok: true; count: number } | Fail> {
+  if (!isId(mix)) return fail("not_allowed");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("set_mix_ready", { p_mix: mix, p_ready: !!ready });
+  return error ? fail(error.message) : { ok: true, count: Number(data ?? 0) };
 }

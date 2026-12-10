@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { wav } from "./fixtures/wav";
-import { asUser, completedChain, fresh, liveProfileUser, login, userId } from "./helpers";
+import { asUser, completedChain, db, fresh, liveProfileUser, login, userId } from "./helpers";
 import { waitForMail } from "./mailpit";
 
 // Automix Schritt 3: Platten laden, Ask Kofi, Handy-Einstieg (Plan „Automix Alpha“, AM-01 bis AM-06).
@@ -445,4 +445,148 @@ test("A3: Ja zurückziehen pausiert den Mix: Sperre bei beiden, eine Mail, nach 
   await expect(kofi.getByRole("heading", { name: "This mix is paused." })).toHaveCount(0);
   await anonCtx.close();
   expect((await (await import("./mailpit")).mailsTo(luma.email)).filter((x) => /off for now/.test(x.Subject))).toHaveLength(1);
+});
+
+test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechseln, Abbruch, Ready, live ohne zweite Freigabe (PR 8b)", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "Together nur am Laptop; das Handy zeigt „Join on your laptop“ (A5)");
+  test.setTimeout(900_000);
+  const { luma, kofi, kofiMail, chain } = await setup(page, browser, info);
+  const lumas = [file("Halden - Ostkreuz Dub.wav", 122, 1), file("Low Ceiling (Original Mix).wav", 120, 3), file("warm concrete ext.wav", 123, 5)];
+  const kofis = [file("GLASS_FLOOR_MASTER.wav", 124, 2), file("HARBOUR LIGHTS.wav", 124, 4), file("basement_v2_final.wav", 125, 6)];
+  const big: string[] = [];
+  for (const p of [page, kofi]) p.on("request", (r) => { const n = r.postDataBuffer()?.length ?? 0; if (n > 100_000) big.push(`${r.method()} ${r.url()} ${n}`); });
+
+  // Luma wählt Together und lädt ein (Board MixLoad2 → MixTogetherInvite3)
+  await page.goto(`/chain/${chain}`);
+  await page.getByRole("button", { name: /press it into a mix/i }).click();
+  await expect(page).toHaveURL(new RegExp(`/mix/${chain}$`));
+  await page.getByRole("radio", { name: "Together" }).click();
+  await page.getByTestId("invite-together").click();
+  await expect(page.getByTestId("together-records")).toHaveAttribute("data-role", "host");
+  await expect(page.getByRole("heading", { name: "Mix it together." })).toBeVisible();
+  await expect(page.getByTestId("together-pills")).toContainText("NOT HERE YET");
+  await expect(page.getByLabel(/your message to kofi/i)).toHaveValue(new RegExp(`/mix/${chain}$`));
+  await page.getByTestId("files").setInputFiles(lumas);
+  for (const p of [1, 3, 5]) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 300_000 });
+  await expect(page.getByTestId("build-waiting")).toContainText("WAITING FOR KOFI");
+  await shot(page, "together-01-invite");
+
+  // Kofi bekommt genau eine Einladung
+  const invite = await waitForMail(kofiMail, /^Luma wants to mix Slow Sunday with you, live$/);
+  expect(invite.html).toContain(`/mix/${chain}`);
+  expect(invite.html).toContain("Turn off mix emails");
+
+  // Kofi kommt dazu (Board MixTogetherJoin3), Luma sieht Kofi online
+  await kofi.goto(`/mix/${chain}`);
+  await expect(kofi.getByTestId("together-records")).toHaveAttribute("data-role", "guest");
+  await expect(kofi.getByRole("heading", { name: /Luma is here\./ })).toBeVisible();
+  await expect(kofi.getByTestId("together")).toHaveAttribute("data-conn", "open", { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /Kofi’s in\./ })).toBeVisible();
+  await kofi.getByTestId("files").setInputFiles(kofis);
+  await shot(kofi, "together-02-join");
+  // Kofis Tracks kommen direkt in Lumas Browser (AM-21), ohne Upload
+  for (const p of [2, 4, 6]) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 300_000 });
+  await shot(page, "together-03-arrived");
+
+  // Luma baut den Mix und hat die Decks (Board Decks3), Kofi hört mit (Board Listen3)
+  await page.getByTestId("build").click();
+  await expect(page.getByTestId("together-decks")).toHaveAttribute("data-mine", "1", { timeout: 300_000 });
+  await expect(kofi.getByTestId("together-decks")).toHaveAttribute("data-mine", "0", { timeout: 30_000 });
+  await expect(kofi.getByRole("heading", { name: /Luma has/ })).toBeVisible();
+  await expect(kofi.getByTestId("decks-controls").getByRole("button", { name: "Quick" })).toBeDisabled();
+
+  // Jede Änderung sieht Kofi sofort (AM-22)
+  // Testtracks sind kurz (24 s) und die Planung wählt die Längen selbst: ein Schnitt passt immer
+  await page.getByTestId("decks-controls").getByRole("button", { name: "Cut", exact: true }).click();
+  // Kofi sieht die Änderung sofort an der Blend-Karte (AM-22: unter 1 s); die Zeile im Verlauf kommt,
+  // sobald Lumas Browser fertig gerechnet hat
+  await expect(kofi.getByTestId("blend-chip-1")).toContainText("CUT", { timeout: 1_500 });
+  await expect(page.getByTestId("decks-log")).toContainText("You set blend 1 to Cut", { timeout: 120_000 });
+  await expect(kofi.getByTestId("decks-log")).toContainText("Luma set blend 1 to Cut", { timeout: 5_000 });
+  await shot(page, "together-04-decks");
+  await shot(kofi, "together-05-listen");
+
+  // Take the decks: „Keep them“, dann ohne Antwort nach 10 s (AM-22)
+  await kofi.getByTestId("take-decks").click();
+  await expect(page.getByTestId("decks-ask")).toContainText("Kofi wants the decks.");
+  await page.getByRole("button", { name: "Keep them" }).click();
+  await expect(page.getByTestId("decks-ask")).toHaveCount(0);
+  await expect(kofi.getByTestId("together-decks")).toHaveAttribute("data-mine", "0");
+  await kofi.getByTestId("take-decks").click();
+  await expect(page.getByTestId("decks-ask")).toBeVisible();
+  await expect(kofi.getByTestId("together-decks")).toHaveAttribute("data-mine", "1", { timeout: 20_000 });
+  await expect(page.getByTestId("together-decks")).toHaveAttribute("data-mine", "0", { timeout: 10_000 });
+
+  // Kofi formt; Lumas Browser rechnet, Kofi speichert (nur wer die Decks hat)
+  await kofi.getByTestId("blend-chip-2").click();
+  await kofi.getByTestId("decks-controls").getByRole("button", { name: "Cut", exact: true }).click();
+  await expect(page.getByTestId("blend-chip-2")).toContainText("CUT", { timeout: 10_000 });
+  await expect(page.getByTestId("decks-log")).toContainText("Kofi set blend 2 to Cut", { timeout: 120_000 });
+  await kofi.getByTestId("pass-decks").click();
+  await expect(page.getByTestId("together-decks")).toHaveAttribute("data-mine", "1", { timeout: 10_000 });
+  await expect(page.getByTestId("decks-log")).toContainText("Kofi passed the decks to you");
+
+  // Abbruch: Kofi schließt den Tab (Board MixTogetherReconnect), kommt mit demselben Link zurück
+  await kofi.close();
+  await expect(page.getByTestId("together-reconnect")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("together-reconnect")).toContainText("Kofi dropped");
+  await shot(page, "together-06-reconnect");
+  const kofi2 = await kofi.context().newPage();
+  for (const [n, p] of [["luma", page], ["kofi2", kofi2]] as const) p.on("console", (m) => { if (m.text().startsWith("[together]")) console.log(n, m.text()); });
+  await page.evaluate(() => history.replaceState(null, "", location.pathname + "?debug=together"));
+  await kofi2.goto(`/mix/${chain}?debug=together`);
+  await kofi2.getByTestId("files").setInputFiles(kofis);
+  await expect(page.getByTestId("together-decks")).toBeVisible({ timeout: 300_000 });
+  await expect(page.getByTestId("blend-chip-2")).toContainText("CUT");
+  await expect(kofi2.getByTestId("together-decks")).toBeVisible({ timeout: 60_000 });
+
+  // Beide sagen Ready (Board MixTogetherPress2), Lumas Laptop presst, Kofi wartet (Board PressKofi)
+  await kofi2.getByTestId("ready").click();
+  await expect(kofi2.getByTestId("together-ready")).toBeVisible();
+  await expect(kofi2.getByTestId("press-waiting")).toContainText("WAITING FOR LUMA");
+  await shot(kofi2, "together-07-ready");
+  await page.getByTestId("ready").click();
+  await expect(page.getByTestId("press")).toHaveAttribute("data-stage", "done", { timeout: 300_000 });
+  await expect(kofi2.getByTestId("together-press-guest")).toBeVisible({ timeout: 30_000 });
+  await shot(kofi2, "together-08-pressing");
+  await expect(page.getByTestId("row-send")).toContainText("Put it on both pages");
+  await page.getByTestId("row-upload").getByRole("button", { name: /Start/ }).click();
+  const link = page.getByTestId("panel-upload").getByLabel(/private link/i);
+  await link.fill("soundcloud.com/lumareyes/slow-sunday/s-7Hq2Kx");
+  await link.press("Enter");
+  await expect(page.getByTestId("panel-upload")).toBeHidden();
+  await page.getByTestId("row-send").getByRole("button", { name: "Put it live" }).click();
+  await expect(page.getByTestId("press-approved")).toContainText("You both said ready.");
+  await shot(page, "together-09-live");
+
+  // Ohne zweite Freigabe live: Kofi bekommt die Live-Mail und landet auf seiner Seite (AM-23)
+  // Genau ein Live-Ereignis für Kofi, und es geht raus
+  const liveEv = async () => (await db.query("select n.kind, n.status, n.attempts, a.notify_mix, a.notify_email, m.state from public.notification_events n join public.accounts a on a.id = n.recipient_id join public.mixes m on m.id = n.mix_id where n.chain_id = $1 and n.kind = 'mix_live'", [chain])).rows;
+  await expect.poll(async () => JSON.stringify(await liveEv()), { timeout: 30_000 }).toContain('"status":"sent"');
+  const liveMail = await waitForMail(kofiMail, /^Slow Sunday is live on both pages$/);
+  expect(liveMail.html).toContain("LUMA ADDED THE LINK");
+  await expect(kofi2).toHaveURL(new RegExp(`/mix/${chain}/listen$`), { timeout: 15_000 });
+  const anon = await (await browser.newContext(ctx(info))).newPage();
+  await anon.goto(`/s/${chain}`);
+  await expect(anon.getByTestId("selection-mix")).toBeVisible();
+  expect((await (await import("./mailpit")).mailsTo(kofiMail)).filter((x) => /wants to mix/.test(x.Subject))).toHaveLength(1);
+  // Keine Audiodatei ging an einen Server (nur direkt von Browser zu Browser)
+  expect(big).toEqual([]);
+  void luma;
+});
+
+test("A5: Together am Handy: Kofi sieht „Join on your laptop“ und mailt sich den Link (Board MixTogetherJoinMobil)", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "mobile", "Handy-Ansicht");
+  test.setTimeout(120_000);
+  const { luma, kofi, kofiMail, chain } = await setup(page, browser, info);
+  await asUser(luma.uid, (q) => q("select public.start_mix($1, 'together')", [chain]));
+  await kofi.goto(`/mix/${chain}`);
+  await expect(kofi.getByTestId("together-mobile")).toBeVisible();
+  await expect(kofi.getByRole("heading", { name: "Join on your laptop." })).toBeVisible();
+  await expect(kofi.getByText("Glass Floor, Harbour Lights, Basement Weather. MP3, WAV or AIFF.")).toBeVisible();
+  await shot(kofi, "together-mobile");
+  await kofi.getByRole("button", { name: "Email me the link" }).click();
+  await expect(kofi.getByRole("button", { name: /Sent\. Check your inbox/ })).toBeVisible();
+  const m = await waitForMail(kofiMail, /^Your mix link for Slow Sunday$/);
+  expect(m.html).toContain(`/mix/${chain}`);
 });

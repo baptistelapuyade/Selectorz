@@ -17,6 +17,8 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3000",
     trace: "retain-on-failure",
+    // Together (WebRTC zwischen zwei Browser-Kontexten): echte lokale Adressen statt mDNS-Namen, Audio ohne Klick
+    launchOptions: { args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required"] },
   },
   projects: [
     { name: "mobile", use: { ...devices["Pixel 7"] } },
