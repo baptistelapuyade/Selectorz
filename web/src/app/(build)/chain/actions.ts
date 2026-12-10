@@ -152,6 +152,8 @@ export async function setApproval(id: string, yes: boolean): Promise<Ok<{ chain:
   const r = await getChain(id);
   // Profile beider zeigen freigegebene Selections: Cache der Profile erneuern (auch beim Zurücknehmen)
   if (r.ok) for (const p of r.chain.participants) if (p.handle) updateTag(`profile:${p.handle}`);
+  // Zurückziehen pausiert einen Mix: die andere Person bekommt die Mail (PR 8a)
+  if (!yes) after(() => processNotifications());
   return r;
 }
 

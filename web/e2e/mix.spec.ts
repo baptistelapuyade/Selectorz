@@ -13,7 +13,7 @@ const ctx = (info: { project: { use: Record<string, unknown> } }) => {
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/abnahme/${test.info().project.name}-${name}.png`, fullPage: true });
 const file = (name: string, bpm: number, seed: number) => ({ name, mimeType: "audio/wav", buffer: wav(bpm, 24, seed) });
 
-async function setup(page: Page, browser: import("@playwright/test").Browser, info: Parameters<typeof ctx>[0]) {
+async function setup(page: Page, browser: import("@playwright/test").Browser, info: Parameters<typeof ctx>[0], yes = true) {
   const luma = await liveProfileUser(page, "Luma Reyes");
   const kofiCtx = await browser.newContext(ctx(info));
   const kofi = await kofiCtx.newPage();
@@ -22,13 +22,15 @@ async function setup(page: Page, browser: import("@playwright/test").Browser, in
   const kofiId = await userId(kofiMail);
   await asUser(kofiId, (q) => q("update public.accounts set display_name = 'Kofi Mensah' where id = $1", [kofiId]));
   const chain = await completedChain(luma.uid, kofiId);
+  // Mixen erst, wenn beide Ja zur Selection gesagt haben (PR 8a)
+  if (yes) for (const u of [luma.uid, kofiId]) await asUser(u, (q) => q("select public.set_chain_approval($1, true)", [chain]));
   return { luma, kofi, kofiMail, kofiId, chain };
 }
 
 test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“, Dateien zuordnen und lesen, ohne Upload", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "Mixen nur am Laptop; das Handy hat A2");
   test.setTimeout(900_000);
-  const { kofi, kofiMail, kofiId, luma, chain } = await setup(page, browser, info);
+  const { kofi, kofiMail, luma, chain } = await setup(page, browser, info);
 
   // Kein Audio verlässt den Browser: keine größere Anfrage an irgendeinen Server (AM-03)
   const big: string[] = [];
@@ -315,8 +317,6 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   expect((await (await import("./mailpit")).mailsTo(luma.email)).filter((m) => /approved/.test(m.Subject))).toHaveLength(1);
 
   // PR 7: Selection-Seite ausgeloggt mit Mix (Punkte-Raster); der Player lädt erst nach Play (AM-15/16)
-  // Die Selection ist hier noch nicht öffentlich: ohne beide Ja zeigt die Seite nichts, dann geben beide frei
-  for (const u of [luma.uid, kofiId]) await asUser(u, (q) => q("select public.set_chain_approval($1, true)", [chain]));
   const anonCtx = await browser.newContext(ctx(info));
   const visitor = await anonCtx.newPage();
   await visitor.goto(`/s/${chain}`);
@@ -380,4 +380,69 @@ test("A2: Handy: Mix it on your laptop, Link per Mail an mich, Kofi am Handy mit
   await page.goto(`/mix/${chain}`);
   await expect(page).toHaveURL(new RegExp(`/mix/${chain}/ask$`));
   await expect(page.getByRole("heading", { name: "Kofi wants to mix your selection." })).toBeVisible();
+});
+
+test("A3: Ja zurückziehen pausiert den Mix: Sperre bei beiden, eine Mail, nach beiden Ja wieder live (PR 8a)", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "Ablauf mit zwei Konten am Laptop; Handy-Ansichten über die Board-Vergleiche");
+  test.setTimeout(180_000);
+  const { luma, kofi, kofiId, chain } = await setup(page, browser, info, false);
+
+  // Vor beiden Ja: Automix-Karte gesperrt
+  await page.goto(`/chain/${chain}`);
+  await expect(page.getByTestId("mix-needs-yes")).toContainText("Opens when you both say yes.");
+  await expect(page.getByRole("button", { name: /press it into a mix/i })).toBeDisabled();
+  await shot(page, "pause-01-needs-yes");
+  for (const u of [luma.uid, kofiId]) await asUser(u, (q) => q("select public.set_chain_approval($1, true)", [chain]));
+  await page.reload();
+  await expect(page.getByTestId("mix-needs-yes")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /press it into a mix/i })).toBeEnabled();
+
+  // Luma hat gepresst, gesendet, Kofi hat freigegeben: Mix ist öffentlich
+  const m = await asUser(luma.uid, (q) => q("select public.start_mix($1, 'one') as id", [chain])).then((r) => r.rows[0].id as string);
+  await asUser(luma.uid, (q) => q("select public.mark_pressed($1, 1872, '{0,310,632,948,1265,1580}')", [m]));
+  await asUser(luma.uid, (q) => q("select public.send_mix($1, 'https://soundcloud.com/lumareyes/slow-sunday/s-7Hq2Kx', null)", [m]));
+  await asUser(kofiId, (q) => q("select public.approve_mix($1)", [m]));
+  const anonCtx = await browser.newContext(ctx(info));
+  const visitor = await anonCtx.newPage();
+  await visitor.goto(`/s/${chain}`);
+  await expect(visitor.getByTestId("selection-mix")).toBeVisible();
+
+  // Kofi nimmt das Ja zurück
+  await kofi.goto(`/chain/${chain}`);
+  await kofi.getByRole("button", { name: "Take back my yes" }).click();
+  await expect(kofi.getByTestId("mix-needs-yes")).toBeVisible();
+
+  // Luma bekommt genau eine Mail
+  const mail = await waitForMail(luma.email, /^Kofi took Slow Sunday off for now$/);
+  expect(mail.html).toContain(`/chain/${chain}`);
+  expect(mail.html).toContain("Turn off mix emails");
+
+  // Nichts mehr öffentlich
+  await visitor.goto(`/s/${chain}`);
+  await expect(visitor.getByTestId("selection-mix")).toHaveCount(0);
+
+  // Kofi: Mix pausiert, Freigabe gesperrt
+  await kofi.goto(`/mix/${chain}/listen`);
+  await expect(kofi.getByRole("heading", { name: "This mix is paused." })).toBeVisible();
+  await expect(kofi.getByText("You took back the yes for Slow Sunday.").filter({ visible: true }).first()).toBeVisible();
+  await expect(kofi.getByTestId("approve").filter({ visible: true }).first()).toBeDisabled();
+  await shot(kofi, "pause-02-kofi");
+
+  // Luma: Home „Paused“ (die Press-Seite braucht geladene Audiodateien, ihr Hinweis ist im Board-Vergleich geprüft)
+  await page.goto("/home");
+  const row = page.getByTestId("round-row").filter({ hasText: "Slow Sunday" });
+  await expect(row).toContainText("Paused");
+  await expect(row).toContainText("Kofi took back the yes");
+  await shot(page, "pause-04-home");
+
+  // Beide wieder Ja: Mix sofort wieder öffentlich, ohne neue Freigabe
+  await kofi.goto(`/chain/${chain}`);
+  await kofi.getByRole("button", { name: /Approve and make a story/ }).click();
+  await expect(kofi.getByRole("dialog")).toBeVisible();
+  await visitor.goto(`/s/${chain}`);
+  await expect(visitor.getByTestId("selection-mix")).toContainText("MIXED BY LUMA · APPROVED BY KOFI");
+  await kofi.goto(`/mix/${chain}/listen`);
+  await expect(kofi.getByRole("heading", { name: "This mix is paused." })).toHaveCount(0);
+  await anonCtx.close();
+  expect((await (await import("./mailpit")).mailsTo(luma.email)).filter((x) => /off for now/.test(x.Subject))).toHaveLength(1);
 });

@@ -16,7 +16,7 @@ import { providerOf } from "@/lib/profile";
 import { useEmbed } from "./embed";
 import { palette, selectionPath, selectionTitle, selectionUrl } from "@/lib/selection";
 
-type View = "approve" | "change" | "sent" | "live" | "broken";
+type View = "approve" | "change" | "sent" | "live" | "broken" | "paused";
 const SERVICE: Record<string, string> = { soundcloud: "SoundCloud", mixcloud: "Mixcloud" };
 
 export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; plays: boolean }) {
@@ -34,7 +34,7 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
   const service = SERVICE[mix.link ? providerOf(mix.link) : ""] ?? "SoundCloud";
   const changed = mix.state === "sent" && (mix.changed_blends ?? []).length > 0 ? mix.changed_blends! : [];
 
-  const [view, setView] = useState<View>(mix.state === "approved" ? "live" : mix.state === "change_requested" ? "sent" : plays ? "approve" : "broken");
+  const [view, setView] = useState<View>(mix.paused ? "paused" : mix.state === "approved" ? "live" : mix.state === "change_requested" ? "sent" : plays ? "approve" : "broken");
   const [asked, setAsked] = useState<{ blend: number; kind: ChangeKind | null; note: string | null } | null>(mix.state === "change_requested" ? (mix.last_change ?? null) : null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -69,19 +69,28 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
   // Anhören, neu gesendet, Link spielt nicht, Änderung gesendet: gleicher Aufbau
   const broken = view === "broken";
   const sent = view === "sent";
-  const head = sent ? `Sent to ${L}.` : broken ? `${L}’s link doesn’t play.` : changed.length ? `${L} changed ${changed.length === 1 ? `blend ${changed[0]}` : "the blends"}.` : `${L} pressed your chain.`;
-  const lead = sent
+  const paused = view === "paused";
+  const who = mix.paused_by_me ? "You" : L;
+  const pausedLead = `${who} took back the yes for ${title}. The mix is saved and nothing is public. When you both say yes to the selection again, ${mix.state === "approved" ? "it goes live right away" : "you can approve it here"}.`;
+  const head = paused ? "This mix is paused." : sent ? `Sent to ${L}.` : broken ? `${L}’s link doesn’t play.` : changed.length ? `${L} changed ${changed.length === 1 ? `blend ${changed[0]}` : "the blends"}.` : `${L} pressed your chain.`;
+  const lead = paused ? pausedLead : sent
     ? `${asked ? `${changeShort(asked)}. ` : ""}${L} fixes it on the laptop and sends the mix again. You get an email. Still not public.`
     : broken
       ? `${service} may have blocked it, or ${L} changed the link. Tell ${L} in one tap, a new link is quick. Nothing is public.`
       : changed.length
         ? `Listen again: ${changed.length === 1 ? `blend ${changed[0]} is` : "the blends are"} ${changed.length === 1 && mix.last_change?.blend === changed[0] && mix.last_change.kind ? mix.last_change.kind : "new"} now. Approve it, or ask for one more change. Still not public.`
         : `Listen first, on ${L}’s private ${service} link. It goes public on both your pages only when you approve.`;
-  const leadDesk = !sent && !broken && !changed.length ? `Listen first, on ${L}’s private ${service} link. It goes public on both your pages only when you say yes.` : lead;
+  const leadDesk = !paused && !sent && !broken && !changed.length ? `Listen first, on ${L}’s private ${service} link. It goes public on both your pages only when you say yes.` : lead;
   const mark = (n: number): string | null => (sent && asked?.blend === n ? "CHANGE ASKED" : changed.includes(n) ? "CHANGED" : null);
   const note = sent ? (asked?.note ? { who: "You", label: `YOUR NOTE TO ${L.toUpperCase()}`, text: asked.note, person: me } : null) : mix.note ? { who: L, label: "NOTE WITH THE MIX", text: mix.note, person: luma } : null;
 
-  const actions = sent ? (
+  const actions = paused ? (
+    <>
+      <button type="button" disabled aria-disabled className="kofi-cta cta press-cta flex h-[58px] items-center justify-between gap-7 whitespace-nowrap rounded-full bg-ink px-[22px] text-[16px] font-semibold text-bg opacity-40 md:px-[26px]" data-testid="approve">Approve the mix <ArrowR /></button>
+      <span className="text-center text-[13px] leading-[1.4] text-ink-3 md:hidden">Opens again when you both say yes. <Link href={`/chain/${chain.id}`} className="font-semibold text-ink underline underline-offset-[3px]">Go to the selection</Link></span>
+      <Link href={`/chain/${chain.id}`} className="hidden h-[52px] items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-ink px-[22px] text-[15px] font-semibold md:flex">Go to the selection</Link>
+    </>
+  ) : sent ? (
     <Link href={selectionPath(chain.id)} className="flex h-[50px] items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold md:h-[52px] md:px-[22px]">Back to the selection</Link>
   ) : broken ? (
     <>
@@ -101,7 +110,7 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
     <div className="flex flex-1 flex-col" data-testid="kofi-listen" data-view={view}>
       {/* ───────── Handy ───────── */}
       <div className="flex min-h-full flex-1 flex-col md:hidden">
-        <MobileHeader title={title} label="MIX · FOR YOU" back={selectionPath(chain.id)} />
+        <MobileHeader title={title} label={paused ? "MIX · PAUSED" : "MIX · FOR YOU"} back={selectionPath(chain.id)} />
         <section className="mx-4 mt-1 flex flex-col items-center gap-[18px] rounded-[18px] bg-night-bg px-[18px] pb-[18px] pt-[22px] text-night-t1">
           <Disc size={190} title={title} count={rows.length} pair={pair} colors={col} />
           {broken ? (
@@ -113,7 +122,8 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
             <MobilePlayer link={mix.link} title={title} meta={`${clockLong(len)} · PRIVATE LINK · ${service.toUpperCase()}`} service={service} />
           )}
         </section>
-        <h1 className="mx-4 mt-[22px] text-[40px] font-extrabold leading-[0.9] tracking-[-0.05em]">{head}</h1>
+        {paused && <span className="mx-4 mt-[22px] inline-flex h-7 items-center gap-2 self-start rounded-full px-3 font-mono text-[10px] tracking-[0.12em] shadow-[inset_0_0_0_1.5px_var(--color-ink)]"><span className="box-border h-2 w-2 rounded-full border-[1.5px] border-dashed border-ink" />PAUSED</span>}
+        <h1 className={`mx-4 ${paused ? "mt-3" : "mt-[22px]"} text-[40px] font-extrabold leading-[0.9] tracking-[-0.05em]`}>{head}</h1>
         <p className="mx-4 mt-2.5 text-[15px] leading-[1.45] text-ink-2">{lead}</p>
         {note && <NoteCard {...note} color={col[note.person.role]} />}
         <MobileList ctx={ctx} mark={mark} />
@@ -126,7 +136,7 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
 
       {/* ───────── Desktop ───────── */}
       <div className="hidden flex-1 flex-col md:flex">
-        <DeskHeader pair={pair} col={col} label="MIX · FOR YOU" />
+        <DeskHeader pair={pair} col={col} label={paused ? "MIX · PAUSED" : "MIX · FOR YOU"} />
         <main className="mx-auto grid w-full max-w-[1440px] grid-cols-[minmax(0,1fr)_560px] items-start gap-16 px-20 pb-10 pt-11">
           <div className="flex flex-col gap-[22px]">
             <SleeveWithDisc chain={chain} title={title} width={300} />
@@ -144,7 +154,7 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
           </div>
           <div className="flex flex-col gap-[18px]">
             <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3">
-              {sent ? "YOU ASKED FOR ONE CHANGE" : changed.length ? `PRESSED AGAIN BY ${L.toUpperCase()} · ${changed.map((b) => `BLEND ${b}`).join(", ")} CHANGED` : `PRESSED BY ${L.toUpperCase()} · ${Math.round(len / 60)} MIN · ${blends.length} BLENDS`}
+              {paused ? <span className="flex items-center gap-2 text-ink"><span className="box-border h-[9px] w-[9px] rounded-full border-[1.5px] border-dashed border-ink" />PAUSED · {who.toUpperCase()} TOOK BACK THE YES</span> : sent ? "YOU ASKED FOR ONE CHANGE" : changed.length ? `PRESSED AGAIN BY ${L.toUpperCase()} · ${changed.map((b) => `BLEND ${b}`).join(", ")} CHANGED` : `PRESSED BY ${L.toUpperCase()} · ${Math.round(len / 60)} MIN · ${blends.length} BLENDS`}
             </span>
             <h1 className="text-[64px] font-extrabold leading-[0.88] tracking-[-0.055em]">{head}</h1>
             <p className="text-[17px] leading-[1.5] text-ink-2">{leadDesk}</p>
@@ -155,7 +165,7 @@ export function KofiListen({ chain, mix, plays }: { chain: Chain; mix: MixView; 
           <div className="mx-auto flex h-[104px] w-full max-w-[1440px] items-center justify-between gap-6 px-20">
             <span className="flex items-center gap-3 text-[14px] leading-[1.4] text-ink-2">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: col.A }} />
-              {sent || broken ? "Nothing is public yet." : "Nothing is public yet. Your yes puts it on both pages."}
+              {paused ? "Paused. Opens again when you both say yes to the selection." : sent || broken ? "Nothing is public yet." : "Nothing is public yet. Your yes puts it on both pages."}
               {error && <span role="alert" className="text-error-text">{error}</span>}
               {told && <span role="status">{L} gets an email to send a new link.</span>}
             </span>

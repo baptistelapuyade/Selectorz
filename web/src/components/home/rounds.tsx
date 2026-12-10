@@ -322,7 +322,7 @@ function MixStatus({ m }: { m: MixHome }) {
   const shape =
     m.kind === "mixed" ? <span className="h-2.5 w-2.5 rounded-full" style={{ background: "radial-gradient(circle, #EDEDEA 0 1.5px, #111111 2px)" }} />
     : m.kind === "mixing" ? <span className="box-border h-2.5 w-2.5 rounded-full border-[1.5px] border-ink" style={{ background: "radial-gradient(circle, #111111 0 1.5px, transparent 2px)" }} />
-    : m.kind === "wait" ? <span className="box-border h-2.5 w-2.5 rounded-full border-[1.5px] border-dashed border-ink" />
+    : m.kind === "wait" || m.kind === "paused" ? <span className="box-border h-2.5 w-2.5 rounded-full border-[1.5px] border-dashed border-ink" />
     : <span className="h-2 w-2 bg-ink" />;
   return <span className="inline-flex items-center gap-2 whitespace-nowrap text-[14px] font-bold tracking-[-0.01em] text-ink">{shape}{m.label}</span>;
 }

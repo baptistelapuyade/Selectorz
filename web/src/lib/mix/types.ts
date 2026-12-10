@@ -7,6 +7,10 @@ export type MixView = {
   mode: "one" | "together";
   state: "draft" | "pressed" | "sent" | "change_requested" | "approved";
   mixer: { role: Role; name: string };
+  /** Selection zurückgezogen: Senden und Freigabe gesperrt (PR 8a) */
+  paused?: boolean;
+  /** ich selbst habe das Ja zurückgenommen */
+  paused_by_me?: boolean;
   i_mix: boolean;
   recipe: Record<string, unknown>;
   recipe_version: number;

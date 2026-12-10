@@ -27,6 +27,8 @@ const ERRORS: Record<string, string> = {
   bad_press: "Something went wrong while pressing. Press it again.",
   not_sent: "This mix isn't waiting for your yes anymore. Reload to see where it stands.",
   bad_blend: "Pick a blend first.",
+  not_public: "Mixing opens when you both say yes to the selection.",
+  paused: "This mix is paused. It opens again when you both say yes to the selection.",
 };
 
 function fail(message: string | undefined): Fail {
