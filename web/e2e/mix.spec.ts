@@ -457,7 +457,9 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   for (const p of [page, kofi]) p.on("request", (r) => { const n = r.postDataBuffer()?.length ?? 0; if (n > 100_000) big.push(`${r.method()} ${r.url()} ${n}`); });
 
   // Luma wählt Together und lädt ein (Board MixLoad2 → MixTogetherInvite3)
-  await page.goto(`/mix/${chain}`);
+  await page.goto(`/chain/${chain}`);
+  await page.getByRole("button", { name: /press it into a mix/i }).click();
+  await expect(page).toHaveURL(new RegExp(`/mix/${chain}$`));
   await page.getByRole("radio", { name: "Together" }).click();
   await page.getByTestId("invite-together").click();
   await expect(page.getByTestId("together-records")).toHaveAttribute("data-role", "host");

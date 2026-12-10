@@ -77,7 +77,8 @@ export function TogetherDecks(p: DecksProps) {
   const hostLane = (r: number, c: number) => { const v = lanes.a[c] * (0.45 + 0.55 * texture(c)); const h = Math.round(v * ROWS); return Math.abs(r - (ROWS - 1) / 2) < h / 2 ? p.colors.host : null; };
   const guestLane = (r: number, c: number) => { const v = lanes.b[c] * (0.45 + 0.55 * texture(c, 11)); const h = Math.round(v * ROWS); return Math.abs(r - (ROWS - 1) / 2) < h / 2 ? p.colors.guest : null; };
   const mixLane = (_r: number, c: number) => (lanes.top[c] === null ? null : lanes.top[c] === 0 ? p.colors.host : p.colors.guest);
-  const marks = [0, 0.16, 0.32, 0.48, 0.64, 0.8].map((f) => clock2(f * dur)).concat(clock2(dur));
+  // Wie auf dem Board: volle 5 Minuten, am Ende die Länge
+  const marks = Array.from({ length: Math.max(1, Math.floor((dur - 120) / 300) + 1) }, (_, i) => clock2(i * 300)).concat(clock2(dur));
   const sig = `${s.version}-${tl.duration}-${tl.transitions.map((t) => t.start).join(",")}`;
   const run = async (patch: TransitionPatch) => { setMsg(""); const n = await ctl.edit(x.index, patch); setMsg(n ?? ""); };
   const pill = (on: boolean) => `flex h-[38px] min-w-[52px] items-center justify-center rounded-full border-[1.5px] px-3.5 text-[14px] font-semibold ${on ? (mine ? "border-ink bg-ink text-bg" : "border-ink-3 bg-ink-3 text-bg") : mine ? "border-chip-border" : "border-chip-border text-ink-4"}`;
@@ -104,7 +105,7 @@ export function TogetherDecks(p: DecksProps) {
         <div className="mt-8 rounded-[14px] border border-line bg-surface p-1.5">
           <div className="flex flex-col gap-3 rounded-[9px] bg-ink px-5 py-[18px] text-bg">
             <div className="flex flex-wrap items-center gap-3.5">
-              <button type="button" disabled={!mine} onClick={() => (s.playing ? ctl.pause() : ctl.play())} className="flex h-11 items-center gap-2.5 rounded-full bg-bg pl-1.5 pr-[18px] text-[15px] font-semibold text-ink disabled:opacity-60" data-testid="decks-play">
+              <button type="button" disabled={!mine} onClick={() => (s.playing ? ctl.pause() : ctl.play())} className="flex h-11 items-center gap-2.5 rounded-full bg-bg pl-1.5 pr-[18px] text-[15px] font-semibold text-ink disabled:cursor-default" data-testid="decks-play">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink">
                   {s.playing ? <svg width="12" height="12" viewBox="0 0 24 24" fill="#EDEDEA" aria-hidden><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></svg>
                     : <svg width="12" height="12" viewBox="0 0 24 24" fill="#EDEDEA" aria-hidden><path d="M7 5l12 7-12 7z" /></svg>}

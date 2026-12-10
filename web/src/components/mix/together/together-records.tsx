@@ -53,6 +53,8 @@ function TrackCard({ e, slot, color, pick, right, waiting }: { e: Entry; slot: S
             <span>BAR 1</span><span>{right ? "ARRIVING…" : s.status === "ready" ? `PHRASES OF ${a?.phraseBars ?? 8}` : "COUNTING BARS…"}</span><span>{a && !right ? `BAR ${a.grid.barCount}` : ""}</span>
           </div>
         </div>
+      ) : empty ? (
+        <div className="flex h-11 items-center justify-center rounded-[6px] border-[1.5px] border-dashed border-field-border font-mono text-[10px] tracking-[0.1em] text-ink-3">{waiting.replace(/ BRINGS IT ON JOINING$/, "").replace(/^/, "WAITING FOR ")}</div>
       ) : s.status === "reading" && right ? (
         <div className="h-11 rounded-[6px] bg-ink" aria-hidden><div className="h-full rounded-[6px] bg-[#2A2A2E]" style={{ width: `${Math.round(s.progress * 100)}%` }} /></div>
       ) : null}
@@ -131,6 +133,8 @@ export function HostRecords({ chain, title, people, colorOf, state, onFile, onFi
   const entries = chain.entries;
   const theirs = entries.filter((e) => e.role !== me.role);
   const here = entries.filter((e) => state.slots[e.position]?.status === "ready").length;
+  /** Board Invite3: zählt Dateien, die da sind (auch noch beim Lesen) */
+  const present = entries.filter((e) => (state.slots[e.position]?.status ?? "empty") !== "empty").length;
   const theirsHere = theirs.filter((e) => state.slots[e.position]?.status === "ready").length;
   const all = here === entries.length;
   const copy = async (what: string, text: string) => { try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(""), 2000); } catch { /* gesperrt */ } };
@@ -158,7 +162,7 @@ export function HostRecords({ chain, title, people, colorOf, state, onFile, onFi
         )}
         <section className={`${loading ? "mt-14" : "mt-12"} flex flex-col`}>
           <SectionHead n={loading ? "01" : "02"} title={`Your ${WORD[entries.length] ?? entries.length} tracks`}
-            right={loading ? `${o.toUpperCase()} IS BRINGING ${WORD[theirs.length]?.toUpperCase()} · ${theirsHere} OF ${theirs.length} HERE` : `${here} OF ${entries.length} · ${o.toUpperCase()} BRINGS THE OTHER ${WORD[theirs.length]?.toUpperCase()}`} />
+            right={loading ? `${o.toUpperCase()} IS BRINGING ${WORD[theirs.length]?.toUpperCase()} · ${theirsHere} OF ${theirs.length} HERE` : `${present} OF ${entries.length} · ${o.toUpperCase()} BRINGS THE OTHER ${WORD[theirs.length]?.toUpperCase()}`} />
           <ol className="mt-3 flex flex-col gap-2.5">
             {entries.map((e) => {
               const mine = e.role === me.role;

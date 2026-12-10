@@ -76,7 +76,7 @@ export function TogetherReady({ people, me, other, host, readyMe, readyOther, re
         </section>
         <section className="mt-10 flex flex-col gap-3">
           <SectionHead n="02" title="What happens next" right="" />
-          <Steps items={[[`${host === me.name.split(" ")[0] ? "Your" : `${host}’s`} laptop presses it`, `${host === me.name.split(" ")[0] ? `${other.first}’s` : "Your"} tracks are already there. Keep both tabs open until it’s done.`], ["Upload it privately", "Same as always: SoundCloud or Mixcloud, private link back here."], ["It goes on both pages", "Saying ready together counts as both your yes. No second approval."]]} />
+          <Steps items={[[`${host}’s laptop presses it`, `${host === me.name.split(" ")[0] ? `${other.first}’s` : "Your"} tracks are already there. Keep both tabs open until it’s done.`], ["Upload it privately", "Same as always: SoundCloud or Mixcloud, private link back here."], ["It goes on both pages", "Saying ready together counts as both your yes. No second approval."]]} />
         </section>
       </>}
       right={<>

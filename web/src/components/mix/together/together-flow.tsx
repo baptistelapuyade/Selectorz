@@ -84,7 +84,7 @@ export function TogetherFlow({ chain, mix, email, site }: { chain: Chain; mix: M
   const step: MixStep = pressing || readyView ? 4 : hasMix ? 3 : 1;
   const strip = ["AUTOMIX", title.toUpperCase(), `${nameOf("A").toUpperCase()} × ${nameOf("B").toUpperCase()}`, "TOGETHER, LIVE",
     linkState.conn === "open" ? (step === 3 ? "BACK TO BACK" : "BOTH ONLINE") : linkState.conn === "lost" ? `${o.toUpperCase()} DROPPED OUT` : linkState.conn === "failed" ? "CAN’T CONNECT" : `${o.toUpperCase()} NOT HERE YET`];
-  const header = <MixHeader strip={strip} step={step} reach={hasMix ? 3 : 1} onStep={(n) => { if (n === 3 && readyView) void back(); }} closeHref={`/chain/${chain.id}`} />;
+  const header = <MixHeader strip={strip} step={step} reach={hasMix ? 3 : 1} onStep={(n) => { if (n === 3 && readyView) void back(); }} closeHref={`/chain/${chain.id}`} ticks={false} />;
 
   const tl = who === "host" ? studioState?.timeline : t.ctl.s.timeline;
   const card = tl ? <MixCard title={title} duration={tl.duration} bpm={tl.masterBpm} blends={tl.transitions.length} tweaked={0} /> : null;
