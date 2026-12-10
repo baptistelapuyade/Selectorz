@@ -1,29 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { agoShort, chunks, describeEdit, describeLog, FileAssembler, mirrorOf, topicOf } from "./protocol";
+import { agoShort, chunks, decodeMeta, describeEdit, describeLog, encodeMeta, FileAssembler, mirrorOf, topicOf } from "./protocol";
 
-const analysis = { id: "2" } as never;
+const analysis = { id: "2" } as unknown as import("../../../../engine-types").TrackAnalysis;
 
 describe("Together: Dateien über den Datenkanal", () => {
-  it("teilt in Stücke und setzt sie in der Reihenfolge wieder zusammen, mit Fortschritt", async () => {
+  it("teilt in Stücke und setzt Analyse und Datei in der Reihenfolge wieder zusammen, mit Fortschritt", async () => {
     const bytes = new Uint8Array(40_000).map((_, i) => i % 251);
-    const parts = chunks(bytes.buffer, 16 * 1024);
-    expect(parts.map((p) => p.byteLength)).toEqual([16384, 16384, 7232]);
+    const meta = encodeMeta({ analysis: { ...analysis, raw: { low: Float32Array.from([0.5, 0.25]), kick: { click: Uint8Array.from([1, 2, 3]) } } } as never, peaks: [0.1, 0.9] });
+    const all = new Uint8Array(meta.byteLength + bytes.byteLength);
+    all.set(meta); all.set(bytes, meta.byteLength);
+    const parts = chunks(all.buffer, 16 * 1024);
     const a = new FileAssembler();
-    a.begin({ t: "file", position: 2, name: "glass-floor.wav", type: "audio/wav", size: bytes.byteLength, analysis, peaks: [] });
+    a.begin({ t: "file", position: 2, name: "glass-floor.wav", type: "audio/wav", size: bytes.byteLength, meta: meta.byteLength });
     const prog = parts.map((p) => a.part(p)!.progress);
-    expect(prog[0]).toBeCloseTo(16384 / 40000);
+    expect(prog[0]).toBeLessThan(1);
     expect(prog.at(-1)).toBe(1);
     const done = a.end(2)!;
     expect(done.file.name).toBe("glass-floor.wav");
     expect(new Uint8Array(await done.file.arrayBuffer())).toEqual(bytes);
+    expect(done.meta.peaks).toEqual([0.1, 0.9]);
+    const raw = (done.meta.analysis as unknown as { raw: { low: Float32Array; kick: { click: Uint8Array } } }).raw;
+    expect(raw.low).toBeInstanceOf(Float32Array);
+    expect(Array.from(raw.low)).toEqual([0.5, 0.25]);
+    expect(raw.kick.click).toBeInstanceOf(Uint8Array);
+  });
+
+  it("Analyse mit Float32Array übersteht den Weg als Bytes", () => {
+    const m = decodeMeta(encodeMeta({ analysis: { raw: { mid: new Float32Array(3) } } as never, peaks: [] }));
+    expect((m.analysis as unknown as { raw: { mid: Float32Array } }).raw.mid).toBeInstanceOf(Float32Array);
   });
 
   it("verwirft eine unvollständige Datei oder eine falsche Position", () => {
     const a = new FileAssembler();
-    a.begin({ t: "file", position: 4, name: "x.mp3", type: "audio/mpeg", size: 10, analysis, peaks: [] });
+    a.begin({ t: "file", position: 4, name: "x.mp3", type: "audio/mpeg", size: 10, meta: 0 });
     a.part(new ArrayBuffer(4));
     expect(a.end(4)).toBeNull();
-    a.begin({ t: "file", position: 4, name: "x.mp3", type: "audio/mpeg", size: 4, analysis, peaks: [] });
+    a.begin({ t: "file", position: 4, name: "x.mp3", type: "audio/mpeg", size: 4, meta: 0 });
     a.part(new ArrayBuffer(4));
     expect(a.end(6)).toBeNull();
     expect(a.part(new ArrayBuffer(1))).toBeNull();

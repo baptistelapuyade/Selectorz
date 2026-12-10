@@ -24,8 +24,11 @@ export type Cmd =
   | { op: "playFrom"; t: number };
 
 export type Msg =
-  /** Gast → Host: Datei kommt (danach Stücke als ArrayBuffer, dann file-end) */
-  | { t: "file"; position: number; name: string; type: string; size: number; analysis: TrackAnalysis; peaks: number[] }
+  /**
+   * Gast → Host: Datei kommt. Danach Stücke als ArrayBuffer: zuerst `meta` Bytes Analyse und Spitzen (JSON,
+   * kann größer sein als eine Nachricht), dann `size` Bytes Datei; zum Schluss file-end.
+   */
+  | { t: "file"; position: number; name: string; type: string; size: number; meta: number }
   | { t: "file-end"; position: number }
   /** Host → Gast: welche Positionen schon da sind (nach Verbindung) */
   | { t: "have"; positions: number[] }
@@ -58,6 +61,17 @@ export function chunks(buf: ArrayBuffer, size = CHUNK): ArrayBuffer[] {
   return out;
 }
 
+export type FileMeta = { analysis: TrackAnalysis; peaks: number[] };
+
+/** Analyse (mit Float32Array/Uint8Array in `raw`) und Spitzen als Bytes */
+export function encodeMeta(m: FileMeta): Uint8Array {
+  const json = JSON.stringify(m, (_k, v) => (v instanceof Float32Array ? { __t: "f32", d: Array.from(v) } : v instanceof Uint8Array ? { __t: "u8", d: Array.from(v) } : v));
+  return new TextEncoder().encode(json);
+}
+export function decodeMeta(b: Uint8Array): FileMeta {
+  return JSON.parse(new TextDecoder().decode(b), (_k, v) => (v && typeof v === "object" && v.__t === "f32" ? Float32Array.from(v.d) : v && typeof v === "object" && v.__t === "u8" ? Uint8Array.from(v.d) : v));
+}
+
 /** Setzt ankommende Dateien zusammen (Reihenfolge ist auf dem geordneten Kanal gesichert). */
 export class FileAssembler {
   private cur: { head: Extract<Msg, { t: "file" }>; parts: ArrayBuffer[]; got: number } | null = null;
@@ -70,15 +84,22 @@ export class FileAssembler {
     if (!this.cur) return null;
     this.cur.parts.push(buf);
     this.cur.got += buf.byteLength;
-    return { position: this.cur.head.position, progress: this.cur.head.size ? Math.min(1, this.cur.got / this.cur.head.size) : 1 };
+    const total = this.cur.head.size + this.cur.head.meta;
+    return { position: this.cur.head.position, progress: total ? Math.min(1, this.cur.got / total) : 1 };
   }
 
   /** Ende: fertige Datei samt Analyse, nur wenn die Größe stimmt */
-  end(position: number): { file: File; head: Extract<Msg, { t: "file" }> } | null {
+  end(position: number): { file: File; meta: FileMeta } | null {
     const c = this.cur;
     this.cur = null;
-    if (!c || c.head.position !== position || c.got !== c.head.size) return null;
-    return { file: new File(c.parts, c.head.name, { type: c.head.type }), head: c.head };
+    if (!c || c.head.position !== position || c.got !== c.head.size + c.head.meta) return null;
+    const all = new Uint8Array(c.got);
+    let o = 0;
+    for (const p of c.parts) { all.set(new Uint8Array(p), o); o += p.byteLength; }
+    try {
+      const meta = decodeMeta(all.subarray(0, c.head.meta));
+      return { file: new File([all.slice(c.head.meta)], c.head.name, { type: c.head.type }), meta };
+    } catch { return null; }
   }
 }
 

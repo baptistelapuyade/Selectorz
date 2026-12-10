@@ -12,7 +12,7 @@ import { getSession } from "@/lib/mix/session";
 import { getStudio, type SaveFn } from "@/lib/mix/studio";
 import type { MixView } from "@/lib/mix/types";
 import { TogetherLink } from "./link";
-import { chunks, FileAssembler, mirrorOf, type Cmd, type LogEntry, type LogEvent, type Mirror, type Msg, type Who } from "./protocol";
+import { chunks, encodeMeta, FileAssembler, mirrorOf, type Cmd, type LogEntry, type LogEvent, type Mirror, type Msg, type Who } from "./protocol";
 
 /** Was die Decks-Ansicht braucht, gleich für Host (echtes Studio) und Gast (Spiegel) */
 export type DeckCtl = {
@@ -115,7 +115,7 @@ export function useTogether(chain: Chain, initial: MixView) {
       if (m.t === "file") { asm.begin(m); session.arriving(m.position, 0, m.name); }
       else if (m.t === "file-end") {
         const done = asm.end(m.position);
-        if (done) { session.putReady(m.position, done.file, done.head.analysis, done.head.peaks); link.send({ t: "got", position: m.position, progress: 1 }); }
+        if (done) { session.putReady(m.position, done.file, done.meta.analysis, done.meta.peaks); link.send({ t: "got", position: m.position, progress: 1 }); }
         else session.clear(m.position);
       } else if (m.t === "cmd") void runCmd(m.id, m.cmd);
       else if (m.t === "saved") { const f = pendingSaves.current.get(m.id); pendingSaves.current.delete(m.id); f?.(m.ok ? { ok: true, version: m.version ?? 0 } : { ok: false, code: m.code }); }
@@ -179,8 +179,12 @@ export function useTogether(chain: Chain, initial: MixView) {
         const slot = session.state.slots[p];
         if (have.current.has(p) || slot?.status !== "ready" || !slot.file || !slot.analysis) continue;
         const buf = await slot.file.arrayBuffer();
-        link.send({ t: "file", position: p, name: slot.file.name, type: slot.file.type, size: buf.byteLength, analysis: slot.analysis, peaks: slot.peaks ?? [] });
-        const parts = chunks(buf);
+        // Analyse geht mit (Lumas Browser muss nicht neu rechnen); als Bytes, weil sie größer als eine Nachricht sein kann
+        const meta = encodeMeta({ analysis: slot.analysis, peaks: slot.peaks ?? [] });
+        const all = new Uint8Array(meta.byteLength + buf.byteLength);
+        all.set(meta); all.set(new Uint8Array(buf), meta.byteLength);
+        link.send({ t: "file", position: p, name: slot.file.name, type: slot.file.type, size: buf.byteLength, meta: meta.byteLength });
+        const parts = chunks(all.buffer);
         for (let i = 0; i < parts.length; i++) {
           await link.sendBinary(parts[i]);
           if (i % 16 === 0) setSent((s) => ({ ...s, [p]: i / parts.length }));
@@ -189,7 +193,7 @@ export function useTogether(chain: Chain, initial: MixView) {
         have.current.add(p);
         setSent((s) => ({ ...s, [p]: 1 }));
       }
-    } catch { /* Verbindung weg: beim Wiederverbinden noch einmal */ } finally { sending.current = false; }
+    } catch (e) { console.warn("[together] sending stopped", e); /* Verbindung weg: beim Wiederverbinden noch einmal */ } finally { sending.current = false; }
   }, [who, link, minePositions, session]);
 
   useEffect(() => {
