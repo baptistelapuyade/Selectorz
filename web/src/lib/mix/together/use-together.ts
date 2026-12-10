@@ -218,6 +218,8 @@ export function useTogether(chain: Chain, initial: MixView) {
   useEffect(() => { if (linkState.conn !== "open") have.current = null; else if (who === "guest") log("mix_together_connected", { role: "guest" }); }, [linkState.conn, who]);
   // Neue fertige Datei, während die Verbindung steht
   useEffect(() => (who === "guest" ? session.subscribe(() => void sendFiles()) : undefined), [who, session, sendFiles]);
+  // … und sobald der Kanal offen ist (die Liste „have“ kann vor dem Öffnen-Ereignis ankommen)
+  useEffect(() => (who === "guest" ? link.subscribe(() => { if (link.open) void sendFiles(); }) : undefined), [who, link, sendFiles]);
 
   const remote = useCallback((cmd: Cmd) => new Promise<string | null>((resolve) => {
     if (!link.open) return resolve(null);
