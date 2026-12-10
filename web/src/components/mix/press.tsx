@@ -21,7 +21,7 @@ const CIRC = 2 * Math.PI * 200;
 export type PressActions = { markPressed: typeof markPressed; checkMixLink: typeof checkMixLink; sendMix: typeof sendMix };
 const REAL: PressActions = { markPressed, checkMixLink, sendMix };
 
-export function Press({ studio, s, mix, tracks, title, pair, colors, other, otherColor, chainId, onStep, actions = REAL }: {
+export function Press({ studio, s, mix, tracks, title, pair, colors, other, otherColor, chainId, onStep, actions = REAL, together }: {
   studio: Studio;
   s: StudioState;
   mix: MixView;
@@ -37,6 +37,8 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
   chainId: string;
   onStep: (n: 1 | 2 | 3) => void;
   actions?: PressActions;
+  /** Together: beide haben Ready gesagt, der Link macht den Mix sofort live (Board PressTogether) */
+  together?: { onStage: (stage: PressStage, fraction: number) => void; onLive: () => void };
 }) {
   const [stage, setStage] = useState<PressStage>("beats");
   const [progress, setProgress] = useState(0);
@@ -62,6 +64,9 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
   // Effekt (Strict Mode, Neuzeichnen) nicht zweimal presst; jeder Effekt hört nur zu.
   type Result = { blob: Blob; state: MixView["state"]; minutes: number; tracks: number } | { error: string };
   const job = useRef<{ run: number; p: Promise<Result> } | null>(null);
+  const togetherRef = useRef(together);
+  useEffect(() => { togetherRef.current = together; });
+  const [going, setGoing] = useState("");
   const logged = useRef(-1);
   const listen = useRef<((st: Exclude<PressStage, "done">, f: number) => void) | null>(null);
   useEffect(() => {
@@ -73,7 +78,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
         run,
         p: (async (): Promise<Result> => {
           try {
-            const blob = await studio.press("mp3", (st, f) => listen.current?.(st, f));
+            const blob = await studio.press("mp3", (st, f) => { listen.current?.(st, f); togetherRef.current?.onStage(st, f); });
             const t = studio.state.timeline!;
             const takeOver = t.tracks.map((_, i) => (i === 0 ? 0 : t.transitions[i - 1].bassSwap));
             let state = mix.state;
@@ -130,6 +135,17 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
   };
 
   const sent = mixState === "sent" || mixState === "approved";
+  // Together: Link rein, sofort live (send_mix gibt „approved“ zurück, Kofi bekommt die Live-Mail)
+  const goLive = async () => {
+    if (!link || link.status !== "ok" || going === "busy") return;
+    setGoing("busy");
+    const r = await actions.sendMix(mix.id, link.url, "");
+    if (!r.ok) { setGoing(r.error); return; }
+    setGoing("");
+    setMixState("approved");
+    log("mix_sent", { service: link.service, together: true });
+    together?.onLive();
+  };
   const approved = mixState === "approved";
   const paused = !!mix.paused;
   const [copied, setCopied] = useState(false);
@@ -192,7 +208,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
               ) : approved ? (
                 <span role="status" className="appear mt-[38px] flex items-center gap-2.5 rounded-[12px] bg-night-surface px-3.5 py-2.5 text-[13px]" style={{ boxShadow: `inset 3px 0 0 ${otherColor ?? colors.B}` }} data-testid="press-approved">
                   <span className="h-2 w-2 flex-none rounded-full" style={{ background: otherColor ?? colors.B }} />
-                  <span><b>{other} approved.</b>&nbsp;{title} is live on both pages.</span>
+                  <span>{together ? <b>You both said ready.</b> : <b>{other} approved.</b>}&nbsp;{title} is live on both pages.</span>
                 </span>
               ) : null}
               <div className={`appear ${approved || paused ? "mt-3" : "mt-[100px]"}`}>
@@ -217,6 +233,18 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                       : link.status === "ok" ? (sent ? <Done /> : <button type="button" onClick={() => setPanel("upload")} className="flex items-center gap-1.5 text-[13px] text-night-t2"><Tick />Done</button>)
                       : <Pill onClick={() => setPanel("upload")}>Fix</Pill>}
                   </Row>}
+                  {together ? (
+                    <Row
+                      title="Put it on both pages"
+                      testid="row-send"
+                      sub={paused ? "Paused · nothing goes public while it’s paused" : approved ? "Live on both pages" : going && going !== "busy" ? going : "You both said ready. No second approval"}
+                      locked={!paused && !sent && link?.status !== "ok" ? "After the link" : undefined}
+                    >
+                      {paused ? <span className="flex items-center gap-1.5 text-[13px] text-night-t2"><Lock />Paused</span>
+                        : approved ? <Done />
+                        : link?.status === "ok" ? <Primary onClick={() => void goLive()}>{going === "busy" ? "Going live…" : "Put it live"}</Primary> : null}
+                    </Row>
+                  ) : (
                   <Row
                     title={`Send to ${other}`}
                     testid="row-send"
@@ -227,11 +255,12 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                       : sent ? (mixState === "approved" ? <Done /> : <span className="text-[13px] text-night-t2">Waiting</span>)
                       : link?.status === "ok" ? <Primary onClick={() => setPanel("send")}>Send</Primary> : null}
                   </Row>
-                  <Row title="Make a story" sub={`Story card of the mix, @${other.toLowerCase()} tagged`} locked={approved && !paused ? undefined : `After ${other} approves`} testid="row-story">
+                  )}
+                  <Row title="Make a story" sub={`Story card of the mix, @${other.toLowerCase()} tagged`} locked={approved && !paused ? undefined : together ? "After it’s live" : `After ${other} approves`} testid="row-story">
                     {/* neuer Tab: der gepresste Mix bleibt hier im Speicher */}
                     {approved && !paused && <a href={`/s/${chainId}?story=mix`} target="_blank" rel="noopener" className="flex h-[34px] items-center rounded-full border-[1.5px] border-ink-2 px-3.5 text-[13px] font-semibold">Open</a>}
                   </Row>
-                  <Row title="Copy link" sub={selectionUrl(chainId).replace(/^https?:\/\//, "")} locked={approved && !paused ? undefined : `After ${other} approves`} testid="row-copy">
+                  <Row title="Copy link" sub={selectionUrl(chainId).replace(/^https?:\/\//, "")} locked={approved && !paused ? undefined : together ? "After it’s live" : `After ${other} approves`} testid="row-copy">
                     {approved && !paused && <Pill onClick={() => void copy()} done={copied}>{copied ? "Copied" : "Copy"}</Pill>}
                   </Row>
                 </ul>
@@ -247,7 +276,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
           list={list}
           initial={link}
           onClose={() => setPanel(null)}
-          onLink={(l) => { setLink(l); if (l.status === "ok") setPanel(sent ? null : "send"); }}
+          onLink={(l) => { setLink(l); if (l.status === "ok") setPanel(sent || together ? null : "send"); }}
         />
       )}
       {panel === "send" && link?.status === "ok" && (

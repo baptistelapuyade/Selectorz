@@ -1,9 +1,9 @@
 // Mix-Mails (Boards MailMixLink, MailMixTracks, MailMixPressed, MailMixReminder, MailMixApproved, MailMixChange,
-// MailMixLinkBroken, MailMixPaused; jeweils Handy und Desktop).
+// MailMixLinkBroken, MailMixPaused, MailMixTogether, MailMixLive; jeweils Handy und Desktop).
 // Aufbau wie die übrigen Mix-Mails: Eyebrow, zweizeilige Überschrift, dunkle Karte mit Platte, ein Button.
 import { firstName } from "@/lib/chains";
 
-export type MixMailKind = "mix_link" | "mix_tracks_reminder" | "mix_sent" | "mix_reminder" | "mix_approved" | "mix_change" | "mix_link_broken" | "mix_paused";
+export type MixMailKind = "mix_link" | "mix_tracks_reminder" | "mix_sent" | "mix_reminder" | "mix_approved" | "mix_change" | "mix_link_broken" | "mix_paused" | "mix_together" | "mix_live";
 export type MixMailMix = {
   length_s?: number | null;
   note?: string | null;
@@ -54,7 +54,7 @@ export function mixMail(kind: MixMailKind, d: MixMailData, site: string) {
   const settings = `${site}/settings`;
   const names = (d.tracks ?? []).map((t) => t.title);
   let subject: string, preview: string, eyebrow: string, head: [string, string], label: string, meta: string, body: string, cta: string, url: string, why: string, labelColor: string;
-  let big = title, quote: string | null = null, length: string | null = null;
+  let big = title, quote: string | null = null, length: string | null = null, cardTag: string | null = null;
   const m = d.mix ?? {};
   const mins = m.length_s ? Math.round(m.length_s / 60) : null;
   if (m.length_s) length = clock(m.length_s);
@@ -141,6 +141,35 @@ export function mixMail(kind: MixMailKind, d: MixMailData, site: string) {
     url = `${site}/chain/${d.chain.id}`;
     why = withOther;
     labelColor = "#F0532A";
+  } else if (kind === "mix_together") {
+    // Einladung zu „Mix it together“ (Board MailMixTogether)
+    subject = `${o} wants to mix ${title} with you, live`;
+    preview = "Back to back, at two laptops. Bring your three tracks.";
+    eyebrow = "AUTOMIX · TOGETHER";
+    head = ["Mix it", "together."];
+    label = `${o.toUpperCase()} IS IN THE SESSION`;
+    big = `${title}, back to back`;
+    meta = "Bring your three tracks";
+    body = `Open this on your laptop and drop your three tracks. They go straight from your laptop to ${o}’s browser, encrypted. Nothing is uploaded or saved. One of you has the decks at a time, the other listens along and asks for them.`;
+    cta = "Join on your laptop";
+    url = `${site}/mix/${d.chain.id}`;
+    why = `You get this because you finished a selection with ${d.other}.`;
+    labelColor = "#F0532A";
+    cardTag = `${count} TRACKS`;
+  } else if (kind === "mix_live") {
+    // Together: Link eingefügt, ohne zweite Freigabe live (Board MailMixLive)
+    subject = `${title} is live on both pages`;
+    preview = "You pressed it together. Time to share it.";
+    eyebrow = "AUTOMIX · LIVE";
+    head = ["It’s out.", "On both pages."];
+    label = `${o.toUpperCase()} ADDED THE LINK`;
+    big = `${title} · the mix`;
+    meta = "Selection page and both profiles";
+    body = "You both said ready, so there was no second approval. The mix is on the selection page and on both your profiles. You can take it off your page anytime.";
+    cta = "Share the mix";
+    url = `${site}/mix/${d.chain.id}/listen`;
+    why = withOther;
+    labelColor = "#F0532A";
   } else if (kind === "mix_link") {
     subject = `Your mix link for ${title}`;
     preview = "Open it on your laptop to press the mix.";
@@ -180,7 +209,7 @@ export function mixMail(kind: MixMailKind, d: MixMailData, site: string) {
 <tr><td style="padding:18px 8px 0;${mono};font-size:10px;color:#57575A">${esc(eyebrow)}</td></tr>
 <tr><td style="padding:12px 8px 0;font-size:40px;line-height:0.92;font-weight:800;letter-spacing:-0.05em">${esc(head[0])}<br>${esc(head[1])}</td></tr>
 <tr><td style="padding:18px 8px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#111111;border-radius:10px;color:#EDEDEA">
-<tr><td colspan="2" style="padding:16px 16px 0;${mono};font-size:10px;color:#A6A6AC">${esc(title.toUpperCase())}${length ? ` · MIX<span style="float:right">${esc(length)}</span>` : ""}</td></tr>
+<tr><td colspan="2" style="padding:16px 16px 0;${mono};font-size:10px;color:#A6A6AC">${cardTag ? `${esc(title.toUpperCase())} · SELECTION<span style="float:right">${esc(cardTag)}</span>` : `${esc(title.toUpperCase())}${length ? ` · MIX<span style="float:right">${esc(length)}</span>` : ""}`}</td></tr>
 <tr><td width="112" style="padding:14px 0 16px 16px;vertical-align:middle">${disc}</td>
 <td style="padding:14px 16px 16px 4px;vertical-align:middle"><div style="${mono};font-size:10px;color:${labelColor}">${esc(label)}</div>
 <div style="padding-top:4px;font-size:24px;line-height:0.95;font-weight:800;letter-spacing:-0.035em">${esc(big)}</div>

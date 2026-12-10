@@ -56,7 +56,17 @@ class Studio {
   private prepToken = 0;
   private lastPos = 0;
 
+  /** Together: Ausgang des Mixes zusätzlich als Audiostrom (Variante A, PO 10.12.) */
+  private tap: MediaStreamAudioDestinationNode | null = null;
+
   constructor(readonly mixId: string, private saver: SaveFn) {}
+
+  /** Together (Host): Audiospur des laufenden Mixes für den anderen Browser */
+  async streamTrack(): Promise<MediaStreamTrack> {
+    const p = await this.ensurePlayer();
+    this.tap ??= p.ctx.createMediaStreamDestination();
+    return this.tap.stream.getAudioTracks()[0];
+  }
 
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   private set(p: Partial<StudioState>) { this.state = { ...this.state, ...p }; this.listeners.forEach((l) => l()); }
@@ -142,7 +152,7 @@ class Studio {
     const tl = this.state.timeline;
     if (!tl || this.state.phase !== "ready") return;
     const p = await this.ensurePlayer();
-    await p.play(tl, this.media, Math.max(0, Math.min(t, tl.duration - 0.05)), undefined, { seamless: seamless && p.playing });
+    await p.play(tl, this.media, Math.max(0, Math.min(t, tl.duration - 0.05)), this.tap ?? undefined, { seamless: seamless && p.playing });
     this.set({ playing: true });
     this.tick ??= setInterval(() => this.onTick(), 80);
   }

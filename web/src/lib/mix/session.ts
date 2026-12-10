@@ -144,6 +144,18 @@ class MixSession {
     }
   }
 
+  /** Together: Datei kommt fertig gelesen aus dem anderen Browser (Analyse und Spitzen kommen mit) */
+  putReady(position: number, file: File, analysis: TrackAnalysis, peaks: number[]) {
+    this.patch(position, { file, analysis: { ...analysis, id: String(position) }, peaks, status: "ready", progress: 1, detectedBpm: undefined, error: undefined });
+  }
+
+  /** Together: Fortschritt einer Datei, die gerade aus dem anderen Browser kommt */
+  arriving(position: number, progress: number, name?: string) {
+    const cur = this.state.slots[position];
+    if (cur?.status === "ready") return;
+    this.patch(position, { status: "reading", progress, file: name ? new File([], name) : cur?.file });
+  }
+
   clear(position: number) {
     this.patch(position, { file: undefined, status: "empty", progress: 0, peaks: undefined, analysis: undefined, error: undefined });
   }

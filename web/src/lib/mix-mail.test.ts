@@ -80,4 +80,24 @@ describe("Mix-Mails Schritt 6 (Boards MailMixPressed, MailMixReminder, MailMixAp
     expect(m.text).toContain("an approved mix goes live right away");
     expect(m.html).toContain('href="https://x.art/chain/c1"');
   });
+
+  it("Together: Einladung an Kofi, Link in die Session, ohne Länge (Board MailMixTogether)", () => {
+    const m = mixMail("mix_together", { chain: { id: "c1", title: "Slow Sunday" }, other: "Luma Reyes", me: "Kofi Mensah" }, "https://x.art");
+    expect(m.subject).toBe("Luma wants to mix Slow Sunday with you, live");
+    expect(m.html).toContain("LUMA IS IN THE SESSION");
+    expect(m.html).toContain("SLOW SUNDAY · SELECTION");
+    expect(m.html).toContain("6 TRACKS");
+    expect(m.html).toContain('href="https://x.art/mix/c1"');
+    expect(m.text).toContain("Nothing is uploaded or saved.");
+    expect(m.html).toContain("Turn off mix emails");
+  });
+
+  it("Together: live ohne zweite Freigabe (Board MailMixLive)", () => {
+    const m = mixMail("mix_live", { chain: { id: "c1", title: "Slow Sunday" }, other: "Luma Reyes", me: "Kofi Mensah", mix: { length_s: 1872 } }, "https://x.art");
+    expect(m.subject).toBe("Slow Sunday is live on both pages");
+    expect(m.html).toContain("LUMA ADDED THE LINK");
+    expect(m.html).toContain("31:12");
+    expect(m.text).toContain("no second approval");
+    expect(m.html).toContain("Share the mix");
+  });
 });

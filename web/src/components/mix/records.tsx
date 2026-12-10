@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { inkOn } from "@/lib/color";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { askTracks, emailMeLink, remindTracks } from "@/app/(build)/mix/actions";
+import { askTracks, emailMeLink, remindTracks, startTogether } from "@/app/(build)/mix/actions";
 import { DotWave } from "@/components/mix/dot-wave";
 import { TempoFix } from "@/components/mix/tempo-fix";
 import { ago, firstName, type Chain, type Role } from "@/lib/chains";
@@ -348,7 +348,9 @@ export function Records({ chain, mix, email, site, onBuild, building = false, he
               <button type="button" role="radio" aria-checked={peek} onClick={() => setPeek(true)} className={`h-10 rounded-full text-[14px] font-semibold ${peek ? "bg-ink text-bg" : "text-ink-3"}`}>Together</button>
             </div>
             <span className="text-[13px] leading-[1.45] text-ink-3">
-              {peek ? "Live, both online at your laptops. Each of you drops your own three, nobody sends files. Mixing together arrives with the next updates." : `You mix here. ${o} sends you the other ${theirs.length === 3 ? "three" : theirs.length} tracks, you drop them in with yours.`}
+              {peek ? <>Live, both online at your laptops. Each of you drops your own {theirs.length === 3 ? "three" : theirs.length}, nobody sends files.{" "}
+                <button type="button" disabled={pending} onClick={() => start(async () => { const r = await startTogether(chain.id); if (r && !r.ok) setNote(r.error); })} className="font-semibold text-ink underline underline-offset-[3px]" data-testid="invite-together">Invite {o} to mix together</button></>
+                : `You mix here. ${o} sends you the other ${theirs.length === 3 ? "three" : theirs.length} tracks, you drop them in with yours.`}
             </span>
           </div>
           <label className="flex cursor-pointer flex-col items-center gap-3.5 rounded-[14px] border-2 border-dashed border-ink px-7 py-9 text-center">

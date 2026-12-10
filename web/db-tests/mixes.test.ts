@@ -491,3 +491,42 @@ describe("Automix: Ja zur Selection zurückziehen pausiert den Mix (PR 8a)", () 
     expect((await events(m)).filter((e) => e.kind === "mix_approved")).toHaveLength(1);
   });
 });
+
+describe("Automix: Together, Verbindung und Einladung (PR 8b)", () => {
+  const mixOf = (u: string, c: string) => rpc(u, "select public.my_rounds() as r", []).then((r) => (r.r as { id: string; mix: Record<string, unknown> | null }[]).find((x) => x.id === c)?.mix ?? null);
+  const topicOk = (u: string, topic: string) => rpc(u, "select private.mix_topic_ok($1) as ok", [topic]).then((r) => r.ok as boolean);
+
+  it("X25: den Realtime-Kanal eines Together-Mixes dürfen nur die zwei Beteiligten öffnen", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c);
+    // Noch „One of you mixes“: kein Kanal
+    expect(await topicOk(a, `mix:${m}`)).toBe(false);
+    await start(a, c, "together");
+    expect(await topicOk(a, `mix:${m}`)).toBe(true);
+    expect(await topicOk(b, `mix:${m}`)).toBe(true);
+    const outsider = await newUser("Mara");
+    expect(await topicOk(outsider, `mix:${m}`)).toBe(false);
+    expect(await topicOk(a, `mix:${randomUUID()}`)).toBe(false);
+    expect(await topicOk(a, "mix:not-a-uuid")).toBe(false);
+    expect(await topicOk(a, `chain:${c}`)).toBe(false);
+    // Die Regeln hängen an realtime.messages (lesen und schreiben, nur Broadcast und Presence)
+    const pol = await admin((q) => q("select policyname, cmd from pg_policies where schemaname = 'realtime' and tablename = 'messages' and policyname like 'mix_topic_%' order by 1"));
+    expect(pol.rows).toEqual([{ policyname: "mix_topic_read", cmd: "SELECT" }, { policyname: "mix_topic_write", cmd: "INSERT" }]);
+  });
+
+  it("X26: Einladung genau einmal an die andere Person, mit Link in die Session; Home zeigt Modus und Einladungszeit", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c, "together");
+    await start(a, c, "together");
+    expect((await events(m)).filter((e) => e.kind === "mix_together")).toEqual([expect.objectContaining({ recipient_id: b })]);
+    const ev = await claim(m);
+    expect(ev.map((e) => [e.kind, e.to])).toEqual([["mix_together", `${b}@example.com`]]);
+    expect(await mixOf(a, c)).toMatchObject({ mode: "together", i_mix: true });
+    expect((await mixOf(a, c))?.invited_at).toBeTruthy();
+    expect(await mixOf(b, c)).toMatchObject({ mode: "together", i_mix: false });
+    // Zurück zu „One of you mixes“ und wieder Together: keine zweite Einladung (gleicher Schlüssel)
+    await start(a, c, "one");
+    await start(a, c, "together");
+    expect((await events(m)).filter((e) => e.kind === "mix_together")).toHaveLength(1);
+  });
+});

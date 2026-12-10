@@ -289,13 +289,16 @@ function Status({ r }: { r: Round }) {
   return word(<span className="h-0.5 w-2.5 bg-ink-3" />, "Ended");
 }
 
+/** Together, noch nicht gepresst und live: „Night Bus · together“ */
+const together = (r: Round) => r.mix?.mode === "together" && r.mix.state !== "approved";
+
 // Runde mit Mix-Stand (öffentlich): Status nach Mix, Aktion als eigener Link über der Zeile
 function MixRow({ r, m, cols }: { r: Round; m: MixHome; cols: string }) {
   return (
     <li className="relative border-t border-line-soft">
       <Link href={`/s/${r.id}`} data-testid="round-row" data-mix={m.kind} className={`row-hover grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 md:h-16 md:gap-4 md:px-5 md:py-0 ${cols}`}>
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[16px] font-semibold">{roundTitle(r)}</span>
+          <span className="truncate text-[16px] font-semibold">{roundTitle(r)}{together(r) ? " · together" : ""}</span>
           <span className="truncate text-[12px] text-ink-3">{m.sub ?? ago(r.updated_at)}</span>
         </span>
         <span className="hidden min-w-0 items-center gap-2.5 md:flex">
@@ -334,11 +337,13 @@ function MixTurnRow({ r, h }: { r: Round; h: MixHome }) {
     <li className="border-t border-night-line first:border-t-0">
       <Link href={h.action!.href} data-testid="round-mix-turn"
         className="grid grid-cols-[32px_minmax(0,1fr)] items-center gap-x-3 gap-y-3 px-4 py-3.5 hover:bg-[#141416] md:h-[68px] md:grid-cols-[36px_220px_minmax(0,1fr)_120px_auto] md:gap-4 md:py-0 md:pl-6 md:pr-5">
+        {together(r) ? <Avatar r={r} size={32} /> : (
         <span className="relative h-8 w-8 rounded-full shadow-[0_0_0_1px_#3A3A3D]" style={{ background: "repeating-radial-gradient(circle, #2A2A2E 0 1.5px, #111111 1.5px 3px)" }} aria-hidden>
           <span className="absolute left-2.5 top-2.5 h-3 w-3 rounded-full" style={{ background: `linear-gradient(90deg, ${c.A} 0 50%, ${c.B} 50% 100%)` }} />
         </span>
+        )}
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[17px] font-bold text-night-t1">{roundTitle(r)} · the mix</span>
+          <span className="truncate text-[17px] font-bold text-night-t1">{roundTitle(r)} · {together(r) ? "together" : "the mix"}</span>
           <span className="truncate text-[13px] text-night-t2 md:hidden">{h.sub}</span>
           <span className="hidden truncate text-[13px] text-night-t2 md:block">with {r.other?.name}</span>
         </span>

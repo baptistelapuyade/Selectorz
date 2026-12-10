@@ -39,4 +39,11 @@ describe("Mix-Stand auf Home", () => {
   it("Freigegeben: Mixed mit „Share the mix“", () => {
     expect(mixHome({ ...base, mix: mix({ state: "approved" }) })).toMatchObject({ kind: "mixed", label: "Mixed", action: { label: "Share the mix", href: "/s/c1?story=mix" } });
   });
+
+  it("Together: wer einlädt wartet mit Link zurück in die Session, wer eingeladen ist hat einen Zug", () => {
+    const inv = "2026-12-09T11:40:00Z";
+    expect(mixHome({ ...base, mix: mix({ mode: "together", invited_at: inv }) }, now)).toMatchObject({ kind: "wait", label: "Waiting for Kofi", sub: "Invited Kofi 20 min ago", action: { label: "Back to the session", href: "/mix/c1" }, turn: false });
+    expect(mixHome({ ...base, mix: mix({ mode: "together", i_mix: false }) }, now)).toMatchObject({ kind: "pill", label: "Invited", sub: "Kofi invited you to mix together, back to back", action: { label: "Join on your laptop" }, turn: true });
+    expect(mixHome({ ...base, mix: mix({ mode: "together", state: "approved" }) }, now)).toMatchObject({ kind: "mixed" });
+  });
 });
