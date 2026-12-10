@@ -517,9 +517,9 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
 
   // Kofi formt; Lumas Browser rechnet, Kofi speichert (nur wer die Decks hat)
   await kofi.getByTestId("blend-chip-2").click();
-  await kofi.getByTestId("decks-controls").getByRole("button", { name: "Quick" }).click();
-  await expect(page.getByTestId("blend-chip-2")).toContainText("QUICK", { timeout: 10_000 });
-  await expect(page.getByTestId("decks-log")).toContainText("Kofi set blend 2 to Quick");
+  await kofi.getByTestId("decks-controls").getByRole("button", { name: "Cut", exact: true }).click();
+  await expect(page.getByTestId("blend-chip-2")).toContainText("CUT", { timeout: 10_000 });
+  await expect(page.getByTestId("decks-log")).toContainText("Kofi set blend 2 to Cut");
   await kofi.getByTestId("pass-decks").click();
   await expect(page.getByTestId("together-decks")).toHaveAttribute("data-mine", "1", { timeout: 10_000 });
   await expect(page.getByTestId("decks-log")).toContainText("Kofi passed the decks to you");
@@ -533,7 +533,7 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   await kofi2.goto(`/mix/${chain}`);
   await kofi2.getByTestId("files").setInputFiles(kofis);
   await expect(page.getByTestId("together-decks")).toBeVisible({ timeout: 300_000 });
-  await expect(page.getByTestId("blend-chip-2")).toContainText("QUICK");
+  await expect(page.getByTestId("blend-chip-2")).toContainText("CUT");
   await expect(kofi2.getByTestId("together-decks")).toBeVisible({ timeout: 60_000 });
 
   // Beide sagen Ready (Board MixTogetherPress2), Lumas Laptop presst, Kofi wartet (Board PressKofi)
