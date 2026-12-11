@@ -233,7 +233,16 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("row-send")).toContainText("After the link");
   await shot(page, "mix-04-pressed");
   await page.getByTestId("row-upload").getByRole("button", { name: /Start/ }).click();
-  const link = page.getByTestId("panel-upload").getByLabel(/private link/i);
+  // Handtest 11.12.: vier Schritte in der Reihenfolge, das Feld kommt zuletzt (Board PressActions10)
+  const upload = page.getByTestId("panel-upload");
+  await expect(upload.getByRole("region")).toHaveText([/^1Where it goes/, /^2Upload the MP3/, /^3Add the tracklist.*6 tracks/, /^4Paste the link back/]);
+  await expect(upload.getByRole("region", { name: /Step 4/ }).getByLabel(/private link/i)).toHaveAttribute("placeholder", "soundcloud.com/you/…/s-xxxx");
+  await upload.getByRole("radio", { name: /Mixcloud/ }).click();
+  await expect(upload.getByRole("link", { name: /Open Mixcloud upload/ })).toHaveAttribute("href", "https://www.mixcloud.com/upload/");
+  await expect(upload).toContainText("On Mixcloud: Share → Copy link.");
+  await upload.getByRole("radio", { name: /SoundCloud/ }).click();
+  await shot(page, "mix-04-upload");
+  const link = upload.getByLabel(/private link/i);
   await link.fill("https://youtube.com/watch?v=1");
   await link.press("Enter");
   await expect(page.getByText("That’s not a SoundCloud or Mixcloud link.")).toBeVisible();
