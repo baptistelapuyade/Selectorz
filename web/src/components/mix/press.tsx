@@ -7,7 +7,7 @@ import { track as log } from "@/components/analytics";
 import { checkMixLink, markPressed, sendMix } from "@/app/(build)/mix/actions";
 import { inkOn } from "@/lib/color";
 import { numberWord } from "@/lib/mix/firstpass";
-import { cuesFor, fileName, fileSizes, linkService, pressedLine, pressProgress, SERVICE_NAME, tracklist, UPLOAD_URL, type LinkService, type PressStage } from "@/lib/mix/press";
+import { cuesFor, fileName, fileSizes, linkService, pressedLine, pressProgress, PLACEHOLDER, SERVICE_NAME, tracklist, UPLOAD_URL, type LinkService, type PressStage } from "@/lib/mix/press";
 import type { Studio, StudioState } from "@/lib/mix/studio";
 import type { MixView } from "@/lib/mix/types";
 import { selectionUrl } from "@/lib/selection";
@@ -148,6 +148,9 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
   };
   const approved = mixState === "approved";
   const paused = !!mix.paused;
+  // Avatare für die Statuszeile: pair ist „LUMA × KOFI“ in der Reihenfolge A, B
+  const pairAvatars = pair.split(" × ").map((name, i) => ({ name, color: i ? colors.B : colors.A }));
+  const mine = pairAvatars.find((a) => a.name.toLowerCase() !== other.toLowerCase()) ?? pairAvatars[0];
   const [copied, setCopied] = useState(false);
   const copy = async () => { try { await navigator.clipboard.writeText(selectionUrl(chainId)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* gesperrt */ } };
 
@@ -201,18 +204,16 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                 <span className="text-[15px] text-night-t2">{pressedLine(title, duration, tracks.length, blends)}</span>
               </div>
               {paused ? (
-                <span role="status" className="appear mt-[38px] flex items-start gap-2.5 rounded-[12px] bg-night-surface px-3.5 py-2.5 text-[13px] leading-[1.4]" style={{ boxShadow: `inset 3px 0 0 ${otherColor ?? colors.B}` }} data-testid="press-paused">
-                  <span className="mt-1 box-border h-[9px] w-[9px] flex-none rounded-full border-[1.5px] border-dashed border-night-t1" />
-                  <span><b>{mix.paused_by_me ? `You took back the yes for ${title}.` : `${other} took back the yes for ${title}.`}</b> Keep mixing, your blends are saved. Sending opens again when you both say yes.</span>
-                </span>
+                <Status testid="press-paused" avatars={mix.paused_by_me ? [mine] : [{ name: other, color: otherColor ?? colors.B }]}>
+                  <b className="font-semibold text-night-t1">{mix.paused_by_me ? `You took back the yes for ${title}.` : `${other} took back the yes for ${title}.`}</b> Keep mixing, your blends are saved. Sending opens again when you both say yes.
+                </Status>
               ) : approved ? (
-                <span role="status" className="appear mt-[38px] flex items-center gap-2.5 rounded-[12px] bg-night-surface px-3.5 py-2.5 text-[13px]" style={{ boxShadow: `inset 3px 0 0 ${otherColor ?? colors.B}` }} data-testid="press-approved">
-                  <span className="h-2 w-2 flex-none rounded-full" style={{ background: otherColor ?? colors.B }} />
-                  <span>{together ? <b>You both said ready.</b> : <b>{other} approved.</b>}&nbsp;{title} is live on both pages.</span>
-                </span>
+                <Status testid="press-approved" avatars={together ? pairAvatars : [{ name: other, color: otherColor ?? colors.B }]}>
+                  <b className="font-semibold text-night-t1">{together ? "You both said ready." : `${other} approved.`}</b> {title} is live on both pages.
+                </Status>
               ) : null}
-              <div className={`appear ${approved || paused ? "mt-3" : "mt-[100px]"}`}>
-                <span className="block pb-2.5 font-mono text-[10px] tracking-[0.12em] text-night-t2">GET IT OUT THERE · STAYS HERE UNTIL YOU LEAVE</span>
+              <div className={`appear ${approved || paused ? "mt-10" : "mt-[50px]"}`}>
+                <span className="block pb-3 font-mono text-[11px] tracking-[0.12em] text-night-t2">GET IT OUT THERE · STAYS HERE UNTIL YOU LEAVE</span>
                 <ul data-testid="press-actions">
                   <Row title="Download" sub={`MP3 320 · ${sizes.mp3} MB, or WAV · ${sizes.wav} MB`} testid="row-download">
                     <span className="flex gap-1.5">
@@ -222,7 +223,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                   </Row>
                   {approved && link ? (
                     <Row title={`Make it public on ${SERVICE_NAME[link.service]}`} sub="It’s still private there. Flip it so plays count" testid="row-public">
-                      <a href={link.service === "soundcloud" ? "https://help.soundcloud.com/hc/en-us/articles/115003562388" : link.url} target="_blank" rel="noreferrer" className="flex h-[34px] items-center rounded-full border-[1.5px] border-ink-2 px-3.5 text-[13px] font-semibold">How</a>
+                      <a href={link.service === "soundcloud" ? "https://help.soundcloud.com/hc/en-us/articles/115003562388" : link.url} target="_blank" rel="noreferrer" className="flex h-10 items-center rounded-full border-[1.5px] border-ink-2 px-4 text-[15px] font-semibold">How</a>
                     </Row>
                   ) : <Row
                     title="Upload it privately"
@@ -230,7 +231,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                     sub={!link ? "SoundCloud or Mixcloud, only people with the link hear it" : link.status === "ok" ? `${SERVICE_NAME[link.service]} · private link added` : `${SERVICE_NAME[link.service]} blocked the private upload`}
                   >
                     {!link ? <Primary onClick={() => setPanel("upload")}>Start</Primary>
-                      : link.status === "ok" ? (sent ? <Done /> : <button type="button" onClick={() => setPanel("upload")} className="flex items-center gap-1.5 text-[13px] text-night-t2"><Tick />Done</button>)
+                      : link.status === "ok" ? (sent ? <Done /> : <button type="button" onClick={() => setPanel("upload")} className="flex items-center gap-1.5 text-[15px] text-night-t2"><Tick />Done</button>)
                       : <Pill onClick={() => setPanel("upload")}>Fix</Pill>}
                   </Row>}
                   {together ? (
@@ -240,7 +241,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                       sub={paused ? "Paused · nothing goes public while it’s paused" : approved ? "Live on both pages" : going && going !== "busy" ? going : "You both said ready. No second approval"}
                       locked={!paused && !sent && link?.status !== "ok" ? "After the link" : undefined}
                     >
-                      {paused ? <span className="flex items-center gap-1.5 text-[13px] text-night-t2"><Lock />Paused</span>
+                      {paused ? <span className="flex items-center gap-1.5 text-[15px] text-night-t2"><Lock />Paused</span>
                         : approved ? <Done />
                         : link?.status === "ok" ? <Primary onClick={() => void goLive()}>{going === "busy" ? "Going live…" : "Put it live"}</Primary> : null}
                     </Row>
@@ -251,14 +252,14 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                     sub={paused ? "Paused · no reminder while it’s paused" : sent ? (mixState === "approved" ? "Approved · live on both pages" : `${sentLabel(sentAt)} · reminder in 3 days if ${other} hasn’t listened`) : "Listens on the private link, then says yes"}
                     locked={!paused && !sent && link?.status !== "ok" ? "After the link" : undefined}
                   >
-                    {paused ? <span className="flex items-center gap-1.5 text-[13px] text-night-t2"><Lock />Paused</span>
-                      : sent ? (mixState === "approved" ? <Done /> : <span className="text-[13px] text-night-t2">Waiting</span>)
+                    {paused ? <span className="flex items-center gap-1.5 text-[15px] text-night-t2"><Lock />Paused</span>
+                      : sent ? (mixState === "approved" ? <Done /> : <span className="text-[15px] text-night-t2">Waiting</span>)
                       : link?.status === "ok" ? <Primary onClick={() => setPanel("send")}>Send</Primary> : null}
                   </Row>
                   )}
                   <Row title="Make a story" sub={`Story card of the mix, @${other.toLowerCase()} tagged`} locked={approved && !paused ? undefined : together ? "After it’s live" : `After ${other} approves`} testid="row-story">
                     {/* neuer Tab: der gepresste Mix bleibt hier im Speicher */}
-                    {approved && !paused && <a href={`/s/${chainId}?story=mix`} target="_blank" rel="noopener" className="flex h-[34px] items-center rounded-full border-[1.5px] border-ink-2 px-3.5 text-[13px] font-semibold">Open</a>}
+                    {approved && !paused && <a href={`/s/${chainId}?story=mix`} target="_blank" rel="noopener" className="flex h-10 items-center rounded-full border-[1.5px] border-ink-2 px-4 text-[15px] font-semibold">Open</a>}
                   </Row>
                   <Row title="Copy link" sub={selectionUrl(chainId).replace(/^https?:\/\//, "")} locked={approved && !paused ? undefined : together ? "After it’s live" : `After ${other} approves`} testid="row-copy">
                     {approved && !paused && <Pill onClick={() => void copy()} done={copied}>{copied ? "Copied" : "Copy"}</Pill>}
@@ -275,6 +276,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
           check={actions.checkMixLink}
           list={list}
           initial={link}
+          other={other}
           onClose={() => setPanel(null)}
           onLink={(l) => { setLink(l); if (l.status === "ok") setPanel(sent || together ? null : "send"); }}
         />
@@ -366,38 +368,54 @@ function Record({ progress, done, title, pair, count, colors }: { progress: numb
 // ───────── Zeilen von „Get it out there“ ─────────
 function Row({ title, sub, locked, children, testid }: { title: string; sub: string; locked?: string; children?: React.ReactNode; testid?: string }) {
   return (
-    <li className={`flex h-[54px] items-center gap-3.5 border-t border-night-line ${locked ? "opacity-50" : ""}`} data-testid={testid}>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[15px] font-semibold">{title}</span>
-        <span className="truncate text-[12px] text-night-t2">{sub}</span>
+    <li className={`flex h-16 items-center gap-3.5 border-t border-night-line ${locked ? "opacity-50" : ""}`} data-testid={testid}>
+      <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="text-[18px] font-semibold">{title}</span>
+        <span className="truncate text-[14px] text-night-t2">{sub}</span>
       </span>
       {locked ? (
-        <span className="flex items-center gap-1.5 text-[12px] text-night-t3"><Lock />{locked}</span>
+        <span className="flex flex-none items-center gap-1.5 text-[14px] text-night-t3"><Lock />{locked}</span>
       ) : children}
     </li>
   );
 }
 function Pill({ children, onClick, done, busy }: { children: React.ReactNode; onClick: () => void; done?: boolean; busy?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-busy={busy || undefined} className="flex h-[34px] items-center gap-1.5 rounded-full border-[1.5px] border-ink-2 px-3.5 text-[13px] font-semibold">
+    <button type="button" onClick={onClick} aria-busy={busy || undefined} className="flex h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ink-2 px-4 text-[15px] font-semibold">
       {done && !busy && <Tick />}{children}{busy && <span aria-hidden className="busy-dot" />}
     </button>
   );
 }
 function Primary({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="press-cta flex h-9 items-center gap-2 rounded-full bg-night-t1 px-4 text-[13px] font-semibold text-ink">
+    <button type="button" onClick={onClick} className="press-cta flex h-[42px] items-center gap-2 rounded-full bg-night-t1 px-[18px] text-[15px] font-semibold text-ink">
       {children}<ArrowR />
     </button>
   );
 }
-const Done = () => <span className="flex items-center gap-1.5 text-[13px] text-night-t2"><Tick />Done</span>;
+const Done = () => <span className="flex items-center gap-1.5 text-[15px] text-night-t2"><Tick />Done</span>;
 const Tick = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="stroke-ok" strokeWidth="3" aria-hidden><path d="M5 12l5 5 9-10" /></svg>;
-const Lock = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="stroke-night-t3" strokeWidth="2.2" aria-hidden><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
+const Lock = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="stroke-night-t3" strokeWidth="2.2" aria-hidden><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
 const ArrowR = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>;
 
+// Statuszeile über der Liste: feiner Rahmen, Avatar, erster Satz hell (Board PressPaused2 / PressActions10 06)
+function Status({ avatars, children, testid }: { avatars: { name: string; color: string }[]; children: React.ReactNode; testid: string }) {
+  return (
+    <span role="status" className="appear mt-10 flex items-start gap-3 rounded-[12px] border border-night-dot px-4 py-3 text-[15px] leading-[1.45] text-night-t2" data-testid={testid}>
+      <span className="-mt-px flex flex-none">
+        {avatars.map((a, i) => (
+          <span key={a.name + i} aria-hidden className={`flex h-[26px] w-[26px] items-center justify-center rounded-full text-[12px] font-bold ${i ? "-ml-1.5 shadow-[0_0_0_2px_var(--color-night-bg)]" : ""}`} style={{ background: a.color, color: inkOn(a.color) }}>
+            {a.name.slice(0, 1).toUpperCase()}
+          </span>
+        ))}
+      </span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
 // ───────── Overlays von rechts (Upload, Send) ─────────
-function Panel({ label, onClose, children, testid }: { label: string; onClose: () => void; children: React.ReactNode; testid: string }) {
+function Panel({ label, onClose, children, testid, head }: { label: string; onClose: () => void; children: React.ReactNode; testid: string; head?: { title: string; sub: string } }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
@@ -409,18 +427,28 @@ function Panel({ label, onClose, children, testid }: { label: string; onClose: (
     <div className="fixed inset-0 z-40">
       <div className="scrim absolute inset-0 bg-black/55" onClick={onClose} aria-hidden />
       <aside ref={ref} role="dialog" aria-modal="true" aria-label={label} data-testid={testid}
-        className="sheet absolute bottom-0 right-0 top-0 flex w-[420px] flex-col gap-3.5 overflow-y-auto bg-bg p-7 text-ink shadow-[-30px_0_70px_rgba(0,0,0,0.5)]">
-        <span className="flex items-center justify-between">
-          <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3">{label.toUpperCase()}</span>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-[34px] w-[34px] items-center justify-center rounded-full text-[17px] shadow-[inset_0_0_0_1.5px_var(--color-chip-border)]">×</button>
-        </span>
+        className={`sheet absolute bottom-0 right-0 top-0 flex max-w-full flex-col overflow-y-auto bg-bg text-ink shadow-[-30px_0_70px_rgba(0,0,0,0.5)] ${head ? "w-[440px] gap-2.5 px-6 py-[22px]" : "w-[420px] gap-3.5 p-7"}`}>
+        {head ? (
+          <span className="flex items-start justify-between gap-3 pb-1.5">
+            <span className="flex flex-col gap-2">
+              <span className="text-[30px] font-extrabold leading-[0.92] tracking-[-0.045em]">{head.title}</span>
+              <span className="text-[15px] leading-[1.4] text-ink-2">{head.sub}</span>
+            </span>
+            <button type="button" onClick={onClose} aria-label="Close" className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full text-[17px] shadow-[inset_0_0_0_1.5px_var(--color-chip-border)]">×</button>
+          </span>
+        ) : (
+          <span className="flex items-center justify-between">
+            <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3">{label.toUpperCase()}</span>
+            <button type="button" onClick={onClose} aria-label="Close" className="flex h-[34px] w-[34px] items-center justify-center rounded-full text-[17px] shadow-[inset_0_0_0_1.5px_var(--color-chip-border)]">×</button>
+          </span>
+        )}
         {children}
       </aside>
     </div>
   );
 }
 
-function UploadPanel({ check: checkLink, list, initial, onClose, onLink }: { check: PressActions["checkMixLink"]; list: string[]; initial: LinkState; onClose: () => void; onLink: (l: NonNullable<LinkState>) => void }) {
+function UploadPanel({ check: checkLink, list, initial, other: otherName, onClose, onLink }: { check: PressActions["checkMixLink"]; list: string[]; initial: LinkState; other: string; onClose: () => void; onLink: (l: NonNullable<LinkState>) => void }) {
   const [service, setService] = useState<LinkService>(initial?.service ?? "soundcloud");
   const [value, setValue] = useState(initial?.url ?? "");
   const [state, setState] = useState<"idle" | "checking" | "format" | "blocked">(initial?.status === "blocked" ? "blocked" : "idle");
@@ -448,25 +476,32 @@ function UploadPanel({ check: checkLink, list, initial, onClose, onLink }: { che
     window.open(UPLOAD_URL.mixcloud, "_blank", "noopener");
   };
 
-  const field = (
-    <>
-      <label htmlFor="mix-link" className="text-[13px] font-semibold">{blocked ? "Private link" : "Paste the private link"}</label>
+  const input = (stepped: boolean) => (
       <input
         id="mix-link" value={value} inputMode="url" autoComplete="off" spellCheck={false}
-        placeholder="soundcloud.com/… or mixcloud.com/…"
+        aria-label={stepped ? "Paste the private link" : undefined}
+        placeholder={stepped ? PLACEHOLDER[service] : "soundcloud.com/… or mixcloud.com/…"}
         onChange={(e) => { setValue(e.target.value); if (state === "format") setState("idle"); }}
         onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); setValue(t); void check(t); } }}
         onBlur={() => void check(value)}
         onKeyDown={(e) => { if (e.key === "Enter") void check(value); }}
         aria-invalid={state === "format" || state === "blocked"}
         aria-describedby="mix-link-msg"
-        className={`h-11 w-full rounded-lg border-[1.5px] bg-surface px-3 font-mono text-[12px] text-ink-2 outline-none focus:border-ink ${state === "blocked" ? "border-ink" : "border-field-border"}`}
+        className={`w-full rounded-lg border-[1.5px] px-3 font-mono text-[13px] text-ink-2 outline-none placeholder:text-ink-4 focus:border-ink ${stepped ? "h-[42px] border-chip-border bg-surface-sunken" : `h-11 bg-surface ${state === "blocked" ? "border-ink" : "border-field-border"}`}`}
       />
-      <span id="mix-link-msg" aria-live="polite" className="-mt-1.5 min-h-[17px] text-[12px] leading-[1.4]">
+  );
+  const msg = (
+      <span id="mix-link-msg" aria-live="polite" className="-mt-1.5 min-h-[17px] text-[14px] leading-[1.4] empty:hidden">
         {state === "checking" && <span className="flex items-center gap-2 text-ink-3">Checking the link…<span aria-hidden className="busy-dot" /></span>}
         {state === "format" && <span className="text-error-text">That’s not a SoundCloud or Mixcloud link.</span>}
         {state === "blocked" && <span className="text-ink-2">This link doesn’t play. Try one of these:</span>}
       </span>
+  );
+  const field = (
+    <>
+      <label htmlFor="mix-link" className="text-[15px] font-semibold">Private link</label>
+      {input(false)}
+      {msg}
     </>
   );
 
@@ -474,7 +509,7 @@ function UploadPanel({ check: checkLink, list, initial, onClose, onLink }: { che
     return (
       <Panel label="Upload it privately" onClose={onClose} testid="panel-upload">
         <span className="text-[32px] font-extrabold leading-[0.92] tracking-[-0.045em]">{SERVICE_NAME[blocked]} blocked it.</span>
-        <span className="text-[13px] leading-[1.45] text-ink-2">
+        <span className="text-[15px] leading-[1.45] text-ink-2">
           {blocked === "soundcloud"
             ? "SoundCloud checks every upload, private ones too, and blocked this mix for a track in it. No strike on your account."
             : "Mixcloud doesn’t let this link play. Check it’s set to private with a secret link, or paste another link."}
@@ -484,45 +519,55 @@ function UploadPanel({ check: checkLink, list, initial, onClose, onLink }: { che
           {blocked === "soundcloud" && (
             <>
               <button type="button" onClick={tryMixcloud} className="flex h-12 items-center justify-between rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg">Try Mixcloud <ArrowR /></button>
-              <span className="text-[12px] text-ink-3">Licensed for DJ mixes. Private links need Pro.</span>
+              <span className="text-[14px] text-ink-3">Licensed for DJ mixes. Private links need Pro.</span>
             </>
           )}
         </span>
       </Panel>
     );
 
+  // Vier Schritte in der Reihenfolge, in der man sie macht (Board PressActions10, Zustand 02)
   return (
-    <Panel label="Upload it privately" onClose={onClose} testid="panel-upload">
-      <span className="text-[32px] font-extrabold leading-[0.92] tracking-[-0.045em]">Put it up, privately.</span>
-      <span className="text-[13px] leading-[1.45] text-ink-2">Only people with the link hear it. Selectorz never gets the file.</span>
-      <div role="radiogroup" aria-label="Where" className="flex gap-2.5">
-        {([["soundcloud", "SECRET LINK · FREE", "Where most of you send sets. May block mixes with others’ tracks."], ["mixcloud", "LICENSED FOR DJ MIXES", "Private links need Mixcloud Pro."]] as const).map(([k, tag, text]) => {
-          const on = service === k;
-          return (
-            <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setService(k)}
-              className={`flex flex-1 flex-col gap-1.5 rounded-xl p-3 text-left ${on ? "shadow-[inset_0_0_0_2px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_var(--color-chip-border)]"}`}>
-              <span className="flex items-center gap-2">
-                <span className={`h-4 w-4 rounded-full ${on ? "shadow-[inset_0_0_0_5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_var(--color-ink-4)]"}`} />
+    <Panel label="Upload it privately" onClose={onClose} testid="panel-upload" head={{ title: "Put it up, privately.", sub: `${otherName} listens on a private link. Selectorz never gets the file.` }}>
+      <Step n={1} title="Where it goes">
+        <div role="radiogroup" aria-label="Where it goes" className="flex gap-2">
+          {([["soundcloud", "FREE"], ["mixcloud", "PRO"]] as const).map(([k, tag]) => {
+            const on = service === k;
+            return (
+              <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setService(k)}
+                className={`flex h-10 flex-1 items-center gap-2 rounded-[10px] px-3 text-left ${on ? "shadow-[inset_0_0_0_2px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_var(--color-line)]"}`}>
+                <span className={`h-3.5 w-3.5 flex-none rounded-full ${on ? "shadow-[inset_0_0_0_4.5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_var(--color-ink-4)]"}`} />
                 <span className="text-[15px] font-bold">{SERVICE_NAME[k]}</span>
-              </span>
-              <span className="font-mono text-[10px] tracking-[0.12em] text-ink-3">{tag}</span>
-              <span className="text-[12px] leading-[1.35] text-ink-2">{text}</span>
-            </button>
-          );
-        })}
-      </div>
-      <span className="text-[13px] font-semibold">Tracklist for the description</span>
-      <span className="flex flex-col rounded-lg border border-field-border bg-surface px-3 py-2.5 font-mono text-[11px] leading-[1.55] text-ink-2" data-testid="tracklist">
-        {list.slice(0, 2).map((l) => <span key={l}>{l}</span>)}
-        {list.length > 2 && <span className="text-ink-4">… {list.length - 2} more</span>}
-      </span>
-      <button type="button" onClick={() => void copy()} className="flex h-[30px] items-center self-start rounded-full px-3 text-[12px] font-semibold shadow-[inset_0_0_0_1.5px_var(--color-field-border)]">{copied ? "Copied" : "Copy tracklist"}</button>
-      {field}
-      <span className="mt-auto flex flex-col gap-2">
-        <a href={UPLOAD_URL[service]} target="_blank" rel="noopener noreferrer" className="flex h-12 items-center justify-between rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg">Open {SERVICE_NAME[service]} upload <ArrowR /></a>
-        <span className="text-center text-[12px] text-ink-3">Set it to Private there, then paste the link here.</span>
-      </span>
+                <span className="ml-auto font-mono text-[10px] tracking-[0.12em] text-ink-4">{tag}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Step>
+      <Step n={2} title="Upload the MP3" body="The MP3 from Download. Set it to Private.">
+        <a href={UPLOAD_URL[service]} target="_blank" rel="noopener noreferrer" className="flex h-[42px] items-center justify-between rounded-full bg-ink px-4 text-[15px] font-semibold text-bg">Open {SERVICE_NAME[service]} upload <ArrowR /></a>
+      </Step>
+      <Step n={3} title="Add the tracklist" body={`For the description there. ${list.length} ${list.length === 1 ? "track" : "tracks"}.`}
+        right={<button type="button" onClick={() => void copy()} aria-label={copied ? "Tracklist copied" : "Copy tracklist"} className="flex h-8 flex-none items-center rounded-full px-3 text-[14px] font-semibold shadow-[inset_0_0_0_1.5px_var(--color-chip-border)]">{copied ? "Copied" : "Copy"}</button>} />
+      <Step n={4} title="Paste the link back" body={`On ${SERVICE_NAME[service]}: Share → Copy link.`}>
+        {input(true)}
+        {msg}
+      </Step>
     </Panel>
+  );
+}
+
+function Step({ n, title, body, right, children }: { n: number; title: string; body?: string; right?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <section className="flex flex-none flex-col gap-2.5 rounded-[14px] bg-surface px-4 py-3.5 shadow-[0_0_0_1px_var(--color-line-soft)]" aria-label={`Step ${n}: ${title}`}>
+      <span className="flex items-center gap-2.5">
+        <span aria-hidden className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-ink font-mono text-[12px] font-semibold text-bg">{n}</span>
+        <span className="flex-1 text-[16px] font-bold tracking-[-0.01em]">{title}</span>
+        {right}
+      </span>
+      {body && <span className="-mt-1 text-[14px] leading-[1.4] text-ink-3">{body}</span>}
+      {children}
+    </section>
   );
 }
 
@@ -541,17 +586,17 @@ function SendPanel({ send, mixId, link, other, onClose, onSent }: { send: PressA
   return (
     <Panel label={`Send to ${other}`} onClose={onClose} testid="panel-send">
       <span className="text-[32px] font-extrabold leading-[0.92] tracking-[-0.045em]">{other} listens first.</span>
-      <span className="text-[13px] leading-[1.45] text-ink-2">{other} gets an email with the private link and hears it on Selectorz. Nothing goes public before {other} says yes.</span>
-      <span className="text-[13px] font-semibold">Private link</span>
-      <span className="flex h-11 items-center overflow-hidden whitespace-nowrap rounded-lg border-[1.5px] border-field-border bg-surface px-3 font-mono text-[12px] text-ink-2">{link.url.replace(/^https:\/\//, "")}</span>
-      <span className="flex items-center gap-1.5 text-[12px] text-ok"><Tick />Private link · plays for {other}</span>
-      <label htmlFor="mix-note" className="text-[13px] font-semibold">Note for {other} (optional)</label>
+      <span className="text-[15px] leading-[1.45] text-ink-2">{other} gets an email with the private link and hears it on Selectorz. Nothing goes public before {other} says yes.</span>
+      <span className="text-[15px] font-semibold">Private link</span>
+      <span className="flex h-11 items-center overflow-hidden whitespace-nowrap rounded-lg border-[1.5px] border-field-border bg-surface px-3 font-mono text-[13px] text-ink-2">{link.url.replace(/^https:\/\//, "")}</span>
+      <span className="flex items-center gap-1.5 text-[14px] text-ok"><Tick />Private link · plays for {other}</span>
+      <label htmlFor="mix-note" className="text-[15px] font-semibold">Note for {other} (optional)</label>
       <textarea id="mix-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3}
-        className="h-[84px] resize-none rounded-lg border border-field-border bg-surface p-3 text-[13px] text-ink-2 outline-none focus:border-ink" />
-      {error && <span role="alert" className="text-[12px] text-error-text">{error}</span>}
+        className="h-[84px] resize-none rounded-lg border border-field-border bg-surface p-3 text-[15px] text-ink-2 outline-none focus:border-ink" />
+      {error && <span role="alert" className="text-[14px] text-error-text">{error}</span>}
       <span className="mt-auto flex flex-col gap-2">
         <button type="button" onClick={() => void submit()} aria-busy={busy || undefined} className="cta flex h-12 items-center justify-between rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg">Send to {other} <ArrowR /></button>
-        <span className="text-center text-[12px] text-ink-3">Story and link unlock when {other} says yes.</span>
+        <span className="text-center text-[14px] text-ink-3">Story and link unlock when {other} says yes.</span>
       </span>
     </Panel>
   );

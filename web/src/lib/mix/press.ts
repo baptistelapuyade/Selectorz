@@ -23,6 +23,8 @@ export function linkService(url: string): LinkService | null {
 }
 
 export const SERVICE_NAME: Record<LinkService, string> = { soundcloud: "SoundCloud", mixcloud: "Mixcloud" };
+/** Beispiel im Feld „Paste the link back“, je Dienst */
+export const PLACEHOLDER: Record<LinkService, string> = { soundcloud: "soundcloud.com/you/…/s-xxxx", mixcloud: "mixcloud.com/you/…" };
 export const UPLOAD_URL: Record<LinkService, string> = { soundcloud: "https://soundcloud.com/upload", mixcloud: "https://www.mixcloud.com/upload/" };
 
 /** 31:12 bzw. 1:02:05 */
