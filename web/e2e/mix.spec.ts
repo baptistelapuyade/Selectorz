@@ -631,6 +631,12 @@ test("A5: Together am Handy: Kofi sieht „Join on your laptop“ und mailt sich
   await expect(kofi.getByRole("button", { name: /Sent\. Check your inbox/ })).toBeVisible();
   const m = await waitForMail(kofiMail, /^Your mix link for Slow Sunday$/);
   expect(m.html).toContain(`/mix/${chain}`);
+  // Together-Text (Board MailMixLinkTogether), nicht der vom Einzelmodus
+  expect(m.html).toContain("MIXING LIVE WITH LUMA");
+  expect(m.text).toContain("Join on my laptop");
+  // Kofi war nur am Handy: Luma sieht auf Home weiter „not here yet“ (Board HomeRoundsMixLuma3_Together)
+  await page.goto("/home");
+  await expect(page.getByTestId("round-row").filter({ hasText: "Slow Sunday" })).toContainText("not here yet");
 });
 
 test("A6: Dateien bleiben auf diesem Laptop: „Forget them“, danach fragt der Browser vor dem Neuladen und Build führt an die alte Stelle (PR 9)", async ({ page, browser }, info) => {

@@ -5,7 +5,7 @@
 // solange er die Decks hat. Decks und Ready stehen in der Datenbank (take_decks, set_mix_ready, X8–X10).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { TransitionPatch } from "../../../../engine-types";
-import { answerDecks, mixView, passDecks, saveRecipe, setMixReady, takeDecks } from "@/app/(build)/mix/actions";
+import { answerDecks, markTogetherSeen, mixView, passDecks, saveRecipe, setMixReady, takeDecks } from "@/app/(build)/mix/actions";
 import { track as log } from "@/components/analytics";
 import type { Chain } from "@/lib/chains";
 import { getSession } from "@/lib/mix/session";
@@ -106,6 +106,10 @@ export function useTogether(chain: Chain, initial: MixView) {
   const studioState = useSyncExternalStore(studio?.subscribe ?? NOOP, () => studio?.state ?? null, () => null);
   const session = getSession(initial.id, positions);
   const sessionState = useSyncExternalStore(session.subscribe, () => session.state, () => session.state);
+  // Eingeladene Person am Laptop in der Session: Home des Einladenden zeigt kein „not here yet“ mehr
+  useEffect(() => {
+    if (who === "guest" && window.matchMedia("(min-width: 768px)").matches) void markTogetherSeen(initial.id);
+  }, [who, initial.id]);
   // Eigene Dateien von diesem Laptop zurückholen; die der anderen Person kommen über die Verbindung (PR 9, AM-11h)
   useEffect(() => {
     if (initial.state === "approved") void session.keeper.forget();

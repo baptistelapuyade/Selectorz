@@ -529,4 +529,17 @@ describe("Automix: Together, Verbindung und Einladung (PR 8b)", () => {
     await start(a, c, "together");
     expect((await events(m)).filter((e) => e.kind === "mix_together")).toHaveLength(1);
   });
+
+  it("X27: „not here yet“: erst wenn die eingeladene Person die Session öffnet, sieht der Einladende other_here; der Einladende selbst zählt nicht", async () => {
+    const { a, b, c } = await setup();
+    const m = await start(a, c, "together");
+    expect(await mixOf(a, c)).toMatchObject({ other_here: false });
+    await rpc(a, "select public.mark_together_seen($1)", [m]);
+    expect(await mixOf(a, c)).toMatchObject({ other_here: false });
+    await rpc(b, "select public.mark_together_seen($1)", [m]);
+    expect(await mixOf(a, c)).toMatchObject({ other_here: true });
+    // Fremde dürfen nichts setzen
+    const { a: x } = await setup();
+    await expectError(rpc(x, "select public.mark_together_seen($1)", [m]), /not_allowed/);
+  });
 });

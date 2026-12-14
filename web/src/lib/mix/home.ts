@@ -13,6 +13,8 @@ export type RoundMix = {
   /** Together: Back to back an zwei Laptops */
   mode?: "one" | "together";
   invited_at?: string | null;
+  /** Together: die andere Person hat die Session seit der Einladung geöffnet */
+  other_here?: boolean;
 };
 export type MixHomeKind = "pill" | "mixing" | "wait" | "mixed" | "public" | "paused";
 export type MixHome = {
@@ -50,7 +52,7 @@ export function mixHome(r: { id: string; state: string; public?: boolean; my_yes
   // Together (Boards HomeRoundsMixLuma3_Together, M1cHomeRounds6_Together): eingeladen bzw. Einladung bekommen
   if (m.mode === "together" && (m.state === "draft" || m.state === "pressed"))
     return m.i_mix
-      ? { kind: "wait", label: `Waiting for ${other}`, action: { label: "Back to the session", mobile: "Back to the session", href: `/mix/${r.id}` }, sub: `Invited ${other} ${agoWords(m.invited_at, now)}`.trim(), turn: false }
+      ? { kind: "wait", label: `Waiting for ${other}`, action: { label: "Back to the session", mobile: "Back to the session", href: `/mix/${r.id}` }, sub: `Invited ${other} ${agoWords(m.invited_at, now)}`.trim() + (m.other_here ? "" : " · not here yet"), turn: false }
       : { kind: "pill", label: "Invited", action: { label: "Join on your laptop", mobile: "Join on your laptop", href: `/mix/${r.id}` }, sub: `${other} invited you to mix together, back to back`, turn: true };
   switch (m.state) {
     case "draft":

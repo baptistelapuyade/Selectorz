@@ -14,6 +14,14 @@ describe("Mix-Mails (Boards „Mail · Mix-Link an mich“, „Mail · Erinnerun
     expect(m.text).toContain("Open on my laptop: https://x.art/mix/c1");
     expect(m.headers["List-Unsubscribe"]).toBe("<https://x.art/settings>");
   });
+  it("Link an mich bei Together: eigener Text, Knopf „Join on my laptop“ (Board MailMixLinkTogether)", () => {
+    const m = mixMail("mix_link", { ...d, me: "Kofi Mensah", other: "Luma Reyes", together: true }, "https://x.art");
+    expect(m.subject).toBe("Your mix link for Slow Sunday");
+    expect(m.html).toContain("MIXING LIVE WITH LUMA");
+    expect(m.text).toContain("Drop in your three, they go straight to Luma’s laptop. Nothing gets uploaded.");
+    expect(m.text).toContain("Join on my laptop: https://x.art/mix/c1");
+    expect(m.text).not.toContain("sends");
+  });
   it("Erinnerung: nennt die Tracks, Button auf die Anfrage, keine Adressen im Inhalt", () => {
     const m = mixMail("mix_tracks_reminder", { ...d, other: "Luma Reyes", me: "Kofi", tracks: [{ title: "Glass Floor" }, { title: "Harbour Lights" }, { title: "After <Hours> Choir" }] }, "https://x.art");
     expect(m.subject).toBe("Luma is still waiting for your tracks");
