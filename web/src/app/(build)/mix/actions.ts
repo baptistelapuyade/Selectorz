@@ -117,7 +117,7 @@ export async function checkMixLink(raw: string): Promise<LinkCheck & { url: stri
   if (!service) return { ok: false, reason: "format", service: null, url };
   // Attrappe für Tests (OEMBED_FAKE=1, wie beim Start der Kette): spielt, außer „blocked“ steht im Link
   if (process.env.OEMBED_FAKE === "1") return url.includes("blocked") ? { ok: false, reason: "blocked", service, url } : { ok: true, service, url };
-  return { ...(await checkLink(url)), url };
+  return { url, ...(await checkLink(url)) };
 }
 
 // „Send to Kofi“: Link und optionale Notiz; die Datenbank prüft den Link noch einmal
