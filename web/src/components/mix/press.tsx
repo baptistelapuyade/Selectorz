@@ -162,6 +162,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
   };
   const approved = mixState === "approved";
   const paused = !!mix.paused;
+  const canReshape = !together && !sent && !paused;
   // Avatare für die Statuszeile: pair ist „LUMA × KOFI“ in der Reihenfolge A, B
   const pairAvatars = pair.split(" × ").map((name, i) => ({ name, color: i ? colors.B : colors.A }));
   const mine = pairAvatars.find((a) => a.name.toLowerCase() !== other.toLowerCase()) ?? pairAvatars[0];
@@ -216,6 +217,8 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
               <div className="appear flex min-h-[150px] flex-col gap-3.5">
                 <span className="text-[72px] font-extrabold leading-[0.86] tracking-[-0.06em]">Fresh off the press.</span>
                 <span className="text-[15px] text-night-t2">{pressedLine(title, duration, tracks.length, blends)}</span>
+                {/* Bis zum Senden lässt sich der Mix noch ändern (Board PressActions11, 01–04) */}
+                {canReshape && <button type="button" onClick={() => onStep(3)} className="self-start text-[15px] font-semibold text-night-t1 underline underline-offset-[3px]" data-testid="change-blend">Change a blend</button>}
               </div>
               {paused ? (
                 <Status testid="press-paused" avatars={mix.paused_by_me ? [mine] : [{ name: other, color: otherColor ?? colors.B }]}>
@@ -226,7 +229,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                   <b className="font-semibold text-night-t1">{together ? "You both said ready." : `${other} approved.`}</b> {title} is live on both pages.
                 </Status>
               ) : null}
-              <div className={`appear ${approved || paused ? "mt-10" : "mt-[50px]"}`}>
+              <div className={`appear ${approved || paused ? "mt-10" : canReshape ? "mt-8" : "mt-[50px]"}`}>
                 <span className="block pb-3 font-mono text-[11px] tracking-[0.12em] text-night-t2">GET IT OUT THERE · STAYS HERE UNTIL YOU LEAVE</span>
                 <ul data-testid="press-actions">
                   <Row title="Download" sub={`MP3 320 · ${sizes.mp3} MB, or WAV · ${sizes.wav} MB`} testid="row-download">
@@ -245,7 +248,12 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
                     sub={!link ? "SoundCloud or Mixcloud, only people with the link hear it" : link.status === "ok" ? `${SERVICE_NAME[link.service]} · private link added` : `${SERVICE_NAME[link.service]} blocked the private upload`}
                   >
                     {!link ? <Primary onClick={() => setPanel("upload")}>Start</Primary>
-                      : link.status === "ok" ? (sent ? <Done /> : <button type="button" onClick={() => setPanel("upload")} className="flex items-center gap-1.5 text-[15px] text-night-t2"><Tick />Done</button>)
+                      : link.status === "ok" ? (
+                        <span className="flex items-center gap-3">
+                          <Done />
+                          {!paused && <Pill onClick={() => setPanel("upload")}>Change</Pill>}
+                        </span>
+                      )
                       : <Pill onClick={() => setPanel("upload")}>Fix</Pill>}
                   </Row>}
                   {together ? (
@@ -292,7 +300,7 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
           initial={link}
           other={other}
           onClose={() => setPanel(null)}
-          onLink={(l) => { setLink(l); if (l.status === "ok") setPanel(sent || together ? null : "send"); }}
+          onLink={(l) => { setLink(l); if (l.status === "ok") setPanel(together ? null : "send"); }}
         />
       )}
       {panel === "send" && link?.status === "ok" && (
@@ -465,7 +473,7 @@ function Panel({ label, onClose, children, testid, head }: { label: string; onCl
 function UploadPanel({ check: checkLink, list, initial, other: otherName, onClose, onLink }: { check: PressActions["checkMixLink"]; list: string[]; initial: LinkState; other: string; onClose: () => void; onLink: (l: NonNullable<LinkState>) => void }) {
   const [service, setService] = useState<LinkService>(initial?.service ?? "soundcloud");
   const [value, setValue] = useState(initial?.url ?? "");
-  const [state, setState] = useState<"idle" | "checking" | "format" | "blocked">(initial?.status === "blocked" ? "blocked" : "idle");
+  const [state, setState] = useState<"idle" | "checking" | "format" | "blocked" | "address">(initial?.status === "blocked" ? "blocked" : "idle");
   const [blocked, setBlocked] = useState<LinkService | null>(initial?.status === "blocked" ? initial.service : null);
   const [copied, setCopied] = useState(false);
   const seq = useRef(0);
@@ -478,6 +486,8 @@ function UploadPanel({ check: checkLink, list, initial, other: otherName, onClos
     if (n !== seq.current) return;
     if (r.ok) { setValue(r.url); setState("idle"); setBlocked(null); onLink({ url: r.url, service: r.service, status: "ok" }); return; }
     if (r.reason === "format") { setState("format"); return; }
+    // SoundCloud ohne /s-…: Adresse aus der Adressleiste, privat spielt sie nicht (Board PressActions11, 07)
+    if (r.service === "soundcloud" && !/\/s-[A-Za-z0-9]+/.test(r.url)) { setState("address"); return; }
     setState("blocked");
     setBlocked(r.service);
     onLink({ url: r.url, service: r.service!, status: "blocked" });
@@ -499,9 +509,9 @@ function UploadPanel({ check: checkLink, list, initial, other: otherName, onClos
         onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); setValue(t); void check(t); } }}
         onBlur={() => void check(value)}
         onKeyDown={(e) => { if (e.key === "Enter") void check(value); }}
-        aria-invalid={state === "format" || state === "blocked"}
+        aria-invalid={state === "format" || state === "blocked" || state === "address"}
         aria-describedby="mix-link-msg"
-        className={`w-full rounded-lg border-[1.5px] px-3 font-mono text-[13px] text-ink-2 outline-none placeholder:text-ink-4 focus:border-ink ${stepped ? "h-[42px] border-chip-border bg-surface-sunken" : `h-11 bg-surface ${state === "blocked" ? "border-ink" : "border-field-border"}`}`}
+        className={`w-full rounded-lg border-[1.5px] px-3 font-mono text-[13px] text-ink-2 outline-none placeholder:text-ink-4 focus:border-ink ${stepped ? "h-[42px] border-chip-border bg-surface-sunken" : `h-11 bg-surface ${state === "blocked" || state === "address" ? "border-ink" : "border-field-border"}`}`}
       />
   );
   const msg = (
@@ -509,6 +519,7 @@ function UploadPanel({ check: checkLink, list, initial, other: otherName, onClos
         {state === "checking" && <span className="flex items-center gap-2 text-ink-3">Checking the link…<span aria-hidden className="busy-dot" /></span>}
         {state === "format" && <span className="text-error-text">That’s not a SoundCloud or Mixcloud link.</span>}
         {state === "blocked" && <span className="text-ink-2">This link doesn’t play. Try one of these:</span>}
+        {state === "address" && <span className="text-ink-2">This one has no /s-… at the end.</span>}
       </span>
   );
   const field = (
@@ -518,6 +529,15 @@ function UploadPanel({ check: checkLink, list, initial, other: otherName, onClos
       {msg}
     </>
   );
+
+  if (state === "address")
+    return (
+      <Panel label="Upload it privately" onClose={onClose} testid="panel-upload">
+        <span className="text-[30px] font-extrabold leading-[0.92] tracking-[-0.045em]">That’s the address bar.</span>
+        <span className="text-[15px] leading-[1.45] text-ink-2">Private tracks only play from their share link. On SoundCloud: Share → Copy link. It ends in /s-…</span>
+        {field}
+      </Panel>
+    );
 
   if (blocked)
     return (
@@ -563,7 +583,7 @@ function UploadPanel({ check: checkLink, list, initial, other: otherName, onClos
       </Step>
       <Step n={3} title="Add the tracklist" body={`For the description there. ${list.length} ${list.length === 1 ? "track" : "tracks"}.`}
         right={<button type="button" onClick={() => void copy()} aria-label={copied ? "Tracklist copied" : "Copy tracklist"} className="flex h-8 flex-none items-center rounded-full px-3 text-[14px] font-semibold shadow-[inset_0_0_0_1.5px_var(--color-chip-border)]">{copied ? "Copied" : "Copy"}</button>} />
-      <Step n={4} title="Paste the link back" body={`On ${SERVICE_NAME[service]}: Share → Copy link.`}>
+      <Step n={4} title="Paste the link back" body={`On ${SERVICE_NAME[service]}: Share → Copy link.${service === "soundcloud" ? " Not the address bar, that one stays private." : ""}`}>
         {input(true)}
         {msg}
       </Step>
