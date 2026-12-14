@@ -247,12 +247,15 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   expect(await page.evaluate(() => (window as unknown as { stages: string[] }).stages)).not.toContain("blends");
   await expect(page.getByText("Fresh off the press.")).toBeVisible();
   await expect(page.getByTestId("row-send")).toContainText("After the link");
+  // Handtest 14.12. (PressActions11): bis zum Senden zurück zu den Blends
+  await expect(page.getByTestId("change-blend")).toBeVisible();
   await shot(page, "mix-04-pressed");
   await page.getByTestId("row-upload").getByRole("button", { name: /Start/ }).click();
   // Handtest 11.12.: vier Schritte in der Reihenfolge, das Feld kommt zuletzt (Board PressActions10)
   const upload = page.getByTestId("panel-upload");
   await expect(upload.getByRole("region")).toHaveText([/^1Where it goes/, /^2Upload the MP3/, /^3Add the tracklist.*6 tracks/, /^4Paste the link back/]);
   await expect(upload.getByRole("region", { name: /Step 4/ }).getByLabel(/private link/i)).toHaveAttribute("placeholder", "soundcloud.com/you/…/s-xxxx");
+  await expect(upload).toContainText("On SoundCloud: Share → Copy link. Not the address bar, that one stays private.");
   await upload.getByRole("radio", { name: /Mixcloud/ }).click();
   await expect(upload.getByRole("link", { name: /Open Mixcloud upload/ })).toHaveAttribute("href", "https://www.mixcloud.com/upload/");
   await expect(upload).toContainText("On Mixcloud: Share → Copy link.");
@@ -262,6 +265,12 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await link.fill("https://youtube.com/watch?v=1");
   await link.press("Enter");
   await expect(page.getByText("That’s not a SoundCloud or Mixcloud link.")).toBeVisible();
+  // PressActions11 Nr. 07: SoundCloud-Link ohne /s-… aus der Adressleiste
+  await link.fill("https://soundcloud.com/lumareyes/slow-sunday-blocked");
+  await link.press("Enter");
+  await expect(upload).toContainText("That’s the address bar.");
+  await expect(upload).toContainText("This one has no /s-… at the end.");
+  await shot(page, "mix-04-address-bar");
   // Im Test fragt der Server SoundCloud nicht (OEMBED_FAKE): „blocked“ im Link spielt angeblich nicht (MixStates4 Nr. 09)
   await link.fill("https://soundcloud.com/lumareyes/slow-sunday-blocked/s-1");
   await link.press("Enter");
@@ -282,6 +291,11 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("row-send")).toContainText("Sent today");
   await expect(page.getByTestId("row-send")).toContainText("Waiting");
   await expect(page.getByTestId("row-upload")).toContainText("SoundCloud · private link added");
+  // Gesendet: kein „Change a blend“ mehr, der Link lässt sich aber tauschen (dann wird neu gesendet)
+  await expect(page.getByTestId("change-blend")).toHaveCount(0);
+  await page.getByTestId("row-upload").getByRole("button", { name: "Change" }).click();
+  await expect(page.getByTestId("panel-upload")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // PR 6: Kofi hört, wünscht eine Änderung bei Blend 3, Luma presst neu, Kofi gibt frei (Boards KofiApprove3 bis KofiLive2)
   const sentMail = await waitForMail(kofiMail, /^Luma pressed your chain into a mix$/);
