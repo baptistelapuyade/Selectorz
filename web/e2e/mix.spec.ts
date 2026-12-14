@@ -3,6 +3,9 @@ import { wav } from "./fixtures/wav";
 import { asUser, completedChain, db, fresh, liveProfileUser, login, userId } from "./helpers";
 import { waitForMail } from "./mailpit";
 
+// Die Mix-Abläufe sind unabhängig (jeder legt eigene Konten und Ketten an): in der CI auf die drei Jobs verteilbar
+test.describe.configure({ mode: "parallel" });
+
 // Automix Schritt 3: Platten laden, Ask Kofi, Handy-Einstieg (Plan „Automix Alpha“, AM-01 bis AM-06).
 test.use({ video: "on" });
 
