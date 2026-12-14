@@ -86,10 +86,13 @@ export async function emailMeLink(chainId: string): Promise<Ok | Fail> {
   const { data: c } = await supabase.rpc("chain_view", { p_chain: chainId });
   if (!c) return fail("not_allowed");
   const people = (c.participants ?? []) as { me: boolean; name: string }[];
+  // Together: eigener Text (Board MailMixLinkTogether)
+  const { data: v } = await supabase.rpc("mix_view", { p_chain: chainId });
   const m = mixMail("mix_link", {
     chain: { id: chainId, title: String(c.title ?? "") },
     me: people.find((p) => p.me)?.name ?? "",
     other: people.find((p) => !p.me)?.name ?? "",
+    together: (v as { mode?: string } | null)?.mode === "together",
   }, await siteOrigin());
   const ok = await sendMail({ to: email, subject: m.subject, text: m.text, html: m.html, headers: m.headers });
   return ok ? { ok: true as const } : { ok: false as const, error: "We couldn't send the email right now. Copy the link instead." };
@@ -162,6 +165,12 @@ export async function startTogether(chainId: string): Promise<Fail> {
   if (!r.ok) return r;
   after(() => processNotifications());
   redirect(`/mix/${chainId}`);
+}
+
+// Together: die eingeladene Person hat die Session geöffnet (Home zeigt dann kein „not here yet“ mehr)
+export async function markTogetherSeen(mix: string): Promise<void> {
+  if (!isId(mix)) return;
+  await call("mark_together_seen", { p_mix: mix });
 }
 
 // „Switch to One of you mixes“

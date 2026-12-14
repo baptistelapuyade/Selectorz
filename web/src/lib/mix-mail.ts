@@ -24,6 +24,8 @@ export type MixMailData = {
   /** Tracks des Empfängers (Erinnerung) */
   tracks?: { title: string }[];
   mix?: MixMailMix | null;
+  /** Mix it together (Mix-Link an mich) */
+  together?: boolean;
 };
 
 const KIND_WORD: Record<string, string> = { shorter: "Shorter", longer: "Longer", later: "Later", earlier: "Earlier" };
@@ -169,6 +171,19 @@ export function mixMail(kind: MixMailKind, d: MixMailData, site: string) {
     cta = "Share the mix";
     url = `${site}/mix/${d.chain.id}/listen`;
     why = withOther;
+    labelColor = "#F0532A";
+  } else if (kind === "mix_link" && d.together) {
+    // Together: die eingeladene Person mailt sich den Link vom Handy (Board MailMixLinkTogether)
+    subject = `Your mix link for ${title}`;
+    preview = `Open it on your laptop to mix with ${o}.`;
+    eyebrow = "AUTOMIX · TOGETHER · FOR YOUR LAPTOP";
+    head = ["Open this on", "your laptop."];
+    label = `MIXING LIVE WITH ${o.toUpperCase()}`;
+    meta = "Six tracks, three each";
+    body = `You two mix live, each in your own laptop’s browser. Drop in your three, they go straight to ${o}’s laptop. Nothing gets uploaded.`;
+    cta = "Join on my laptop";
+    url = `${site}/mix/${d.chain.id}`;
+    why = "You asked for this link on your phone.";
     labelColor = "#F0532A";
   } else if (kind === "mix_link") {
     subject = `Your mix link for ${title}`;
