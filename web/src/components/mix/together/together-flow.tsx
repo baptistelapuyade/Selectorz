@@ -117,7 +117,8 @@ export function TogetherFlow({ chain, mix, email, site }: { chain: Chain; mix: M
             onStep={() => {}}
             together={{
               onStage: (st, f) => t.sendPress(st === "done" ? "upload" : "press", st === "beats" ? f / 3 : st === "blends" ? (1 + f) / 3 : st === "file" ? (2 + f) / 3 : 1),
-              onLive: () => { t.sendPress("live", 1); void t.changed(); },
+              // Erst den eigenen Stand auf „live“ holen, dann Kofi Bescheid geben (Kofi wechselt danach die Seite)
+              onLive: () => { void t.changed().then(() => t.sendPress("live", 1)); },
             }} />
         </div>
       </div>
