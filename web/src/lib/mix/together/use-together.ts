@@ -168,9 +168,10 @@ export function useTogether(chain: Chain, initial: MixView) {
   // Abbruch: Kofis Dateien lebten nur in diesem Tab, sie kommen beim Wiederverbinden neu (Board Reconnect)
   useEffect(() => {
     if (who !== "host" || !studio) return;
-    if (linkState.conn === "lost") { studio.pause(); for (const p of guestPositions) session.clear(p); studio.invalidate(); }
+    // Ist der Mix schon live, geht Kofi auf seine Seite: das ist kein Abbruch, Luma bleibt auf „Press it“
+    if (linkState.conn === "lost" && view.state !== "approved") { studio.pause(); for (const p of guestPositions) session.clear(p); studio.invalidate(); }
     if (linkState.conn === "failed") log("mix_together_failed", {});
-  }, [linkState.conn, who, studio, session, guestPositions]);
+  }, [linkState.conn, who, studio, session, guestPositions, view.state]);
 
   // ───────── Gast: eigene Dateien schicken, Spiegel und Befehle ─────────
   const have = useRef<Set<number> | null>(null);
