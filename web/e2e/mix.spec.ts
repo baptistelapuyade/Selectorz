@@ -628,7 +628,10 @@ test("A6: Dateien bleiben auf diesem Laptop: „Forget them“, danach fragt der
   ];
   const ready = async () => { for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 300_000 }); };
 
-  await page.goto(`/mix/${chain}`);
+  // Mix entsteht über „Press it into a mix“ auf der Kettenseite
+  await page.goto(`/chain/${chain}`);
+  await page.getByRole("button", { name: /press it into a mix/i }).click();
+  await expect(page).toHaveURL(new RegExp(`/mix/${chain}$`));
   await page.getByTestId("files").setInputFiles(six);
   await ready();
   // Board MixLoad7: „Saved on this laptop · Forget them“
