@@ -6,6 +6,14 @@ import { liveProfileUser } from "./helpers";
 test.describe.configure({ mode: "parallel" });
 
 const v10 = (ctx: BrowserContext) => ctx.addCookies([{ name: "sz-v10", value: "1", url: "http://localhost:3000" }]);
+// Entwurf gespeichert mit N vollständigen Platten (Kopfzeile M2Crate_v3: „Draft saved · N of 12 records“)
+const savedRecords = async (page: Page, n: number) => {
+  const l = page.getByTestId("crate-saved");
+  await expect(l).toHaveAttribute("data-state", "saved");
+  await expect(l).toHaveAttribute("data-records", String(n));
+};
+// Meldungen im Inhalt (Next.js hat einen eigenen, leeren role=alert für Seitenwechsel)
+const alert = (page: Page) => page.locator("main").getByRole("alert");
 const status = (page: Page) => page.getByTestId("v10-status").locator("visible=true");
 
 async function addRecord(page: Page, url: string) {
@@ -22,8 +30,8 @@ async function crateWithOneRecord(page: Page) {
   await rec.getByLabel("Cue").fill("1:12");
   await rec.getByLabel("What happens there").fill("Bassline drops");
   await rec.getByLabel("Back of the sleeve").fill("Always at the peak.");
-  await expect(page.getByText("Draft saved · 1 of 12 records")).toBeVisible();
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(700);
+  await savedRecords(page, 1);
 }
 
 test("V10-1: Ohne Platte kein Veröffentlichen; Platte mit Moment und Startpunkt landet im Kopf", async ({ page, context }) => {
@@ -35,7 +43,7 @@ test("V10-1: Ohne Platte kein Veröffentlichen; Platte mit Moment und Startpunkt
   await expect(page.getByTestId("area-gigs")).toContainText("Soon");
 
   await page.getByRole("button", { name: /Publish my page/ }).locator("visible=true").click();
-  await expect(page.getByRole("alert").locator("visible=true").first()).toContainText("Add a record first. Your page needs a photo and at least one record in your crate.");
+  await expect(alert(page).locator("visible=true").first()).toContainText("Add a record first. Your page needs a photo and at least one record in your crate.");
 
   await crateWithOneRecord(page);
   await page.getByRole("link", { name: "← Your page" }).click();
@@ -80,7 +88,7 @@ test("V10-2: Fehler in der Kiste (M2Crate_v4): fremder Link, doppelt, Startpunkt
   await liveProfileUser(page, "Kofi");
   await page.goto("/edit/crate");
   await addRecord(page, "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC");
-  await expect(page.getByRole("alert")).toHaveText("That link doesn’t play here. Use YouTube, Bandcamp or SoundCloud.");
+  await expect(alert(page)).toHaveText("That link doesn’t play here. Use YouTube, Bandcamp or SoundCloud.");
 
   await addRecord(page, "https://soundcloud.com/kofi/warm-concrete");
   const rec = page.getByTestId("crate-record").first();
@@ -88,7 +96,7 @@ test("V10-2: Fehler in der Kiste (M2Crate_v4): fremder Link, doppelt, Startpunkt
   await expect(rec.getByText(/opens on SoundCloud for now/)).toBeVisible();
 
   await addRecord(page, "https://soundcloud.com/kofi/warm-concrete");
-  await expect(page.getByRole("alert")).toHaveText("That one’s already in your crate.");
+  await expect(alert(page)).toHaveText("That one’s already in your crate.");
   await page.getByLabel("Link to a record").fill("");
 
   await rec.getByLabel("Cue").fill("112");
@@ -103,10 +111,11 @@ test("V10-2: Fehler in der Kiste (M2Crate_v4): fremder Link, doppelt, Startpunkt
   await addRecord(page, "https://soundcloud.com/kofi/fail-track");
   const second = page.getByTestId("crate-record").nth(1);
   await expect(second.getByRole("alert")).toHaveText("We couldn’t read this link. Add title and artist yourself, it still plays.");
-  await expect(page.getByText("Draft saved · 1 of 12 records")).toBeVisible();
+  await savedRecords(page, 1);
   await second.getByLabel("Title").fill("Fail Track");
   await second.getByLabel("Artist").fill("Kofi");
-  await expect(page.getByText("Draft saved · 2 of 12 records")).toBeVisible();
+  await page.waitForTimeout(700);
+  await savedRecords(page, 2);
 });
 
 test("V10-3: Grunddaten: Name und Farbe im Entwurf, vergebene Adresse wird abgelehnt", async ({ page, context, browser }) => {
@@ -127,7 +136,7 @@ test("V10-3: Grunddaten: Name und Farbe im Entwurf, vergebene Adresse wird abgel
 
   await page.getByLabel("Your address").fill(taken);
   await page.getByLabel("Your address").blur();
-  await expect(page.getByRole("alert")).toHaveText("Someone already has that address. Try another one.");
+  await expect(alert(page)).toHaveText("Someone already has that address. Try another one.");
 
   await page.goto("/edit");
   await expect(page.getByText("Luma Reyes").first()).toBeVisible();

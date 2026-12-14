@@ -13,9 +13,9 @@ export const FIELD = "box-border h-[42px] w-full min-w-0 rounded-[8px] border bo
 export const FIELD_ERR = "!border-error-border";
 export const CTA_GLOW = "-6px 0 22px rgba(140,147,255,0.45), 6px 0 22px rgba(240,83,42,0.35)";
 
-export function Lbl({ children, className = "", style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+export function Lbl({ children, className = "", style, ...rest }: { children: ReactNode; className?: string; style?: CSSProperties } & Record<`data-${string}`, string | number>) {
   return (
-    <span className={`${/text-\[\d/.test(className) ? "" : "text-[10px]"} uppercase tracking-[0.12em] ${className}`} style={{ ...mono, ...style }}>
+    <span {...rest} className={`${/text-\[\d/.test(className) ? "" : "text-[10px]"} uppercase tracking-[0.12em] ${className}`} style={{ ...mono, ...style }}>
       {children}
     </span>
   );

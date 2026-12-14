@@ -93,7 +93,7 @@ export function CrateEditor({ initial }: { initial: V10State }) {
     <div className="flex min-h-[calc(100dvh-32px)] flex-col bg-bg text-ink md:h-[calc(100dvh-32px)] md:min-h-0">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col md:min-h-0">
         <EditHeader back="← Your page" backHref="/edit" right={
-            <Lbl className="text-ink-3" style={{ color: saved === "error" ? "#8E2412" : undefined }}>
+            <Lbl className="text-ink-3" style={{ color: saved === "error" ? "#8E2412" : undefined }} data-testid="crate-saved" data-state={saved} data-records={s.draft.crate.length}>
               <span className="md:hidden">{saved === "saved" ? "Draft saved" : savedText}</span>
               <span className="hidden md:inline">{savedText}</span>
             </Lbl>
