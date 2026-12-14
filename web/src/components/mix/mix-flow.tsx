@@ -1,6 +1,7 @@
 "use client";
 // Automix am Laptop: 01 Records → 02 First pass → 03 Shape → 04 Press it.
-// Schritt steht in der Adresse (?step=pass, ?step=shape&blend=3), die Dateien leben nur in diesem Tab.
+// Schritt steht in der Adresse (?step=pass, ?step=shape&blend=3). Die Dateien leben im Browser; eine Kopie
+// liegt auf diesem Laptop (keep.ts), damit ein Neuladen an dieselbe Stelle zurückführt (PR 9).
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { track as log } from "@/components/analytics";
@@ -8,6 +9,9 @@ import { saveRecipe } from "@/app/(build)/mix/actions";
 import { firstName, type Chain } from "@/lib/chains";
 import { initials } from "@/lib/mix/kofi";
 import { type PassTrack } from "@/lib/mix/firstpass";
+import { sweep } from "@/lib/mix/keep";
+import { useLeaveGuard } from "@/lib/mix/leave-guard";
+import { useSession } from "@/lib/mix/session";
 import { useStudio, type SaveFn } from "@/lib/mix/studio";
 import type { MixView } from "@/lib/mix/types";
 import { palette, selectionTitle } from "@/lib/selection";
@@ -42,13 +46,33 @@ export function MixFlow({ chain, mix, email, site, pressActions }: { chain: Chai
   const blend = Math.max(0, Number(params.get("blend") ?? 1) - 1);
   const step: MixStep = !built ? 1 : want === "press" ? 4 : want === "shape" && s.timeline!.transitions[blend] ? 3 : want === "pass" || want === "shape" ? 2 : 1;
 
-  // Nach dem Neuladen sind die Dateien weg: zurück zu Records mit Hinweis
+  // Nach dem Neuladen: Dateien von diesem Laptop zurückholen und an dieselbe Stelle bauen (AM-11a).
+  // Geht das nicht, zurück zu Records mit Hinweis; nach erneutem Ablegen führt „Build“ an die alte Stelle (AM-11f).
+  const { session, state: ss } = useSession(mix.id, positions);
+  const [autoBuild, setAutoBuild] = useState(false);
+  const live = mix.state === "approved";
   useEffect(() => {
-    if (!built && (want === "pass" || want === "shape" || want === "press") && s.phase === "idle") {
-      queueMicrotask(() => setFlash("Your files only live in this tab. Drop them in again, your blends are saved."));
-      router.replace("?", { scroll: false });
-    }
-  }, [built, want, s.phase, router]);
+    void sweep();
+    if (live) { void session.keeper.forget(); return; }
+    if (built || s.phase !== "idle" || Object.values(session.state.slots).some((x) => x.file)) return;
+    let alive = true;
+    const target = want === "press" ? "?then=press" : want === "shape" ? `?fix=${blend + 1}` : want === "pass" ? "?" : null;
+    void session.restore().then((n) => {
+      if (!alive) return;
+      if (n > 0) {
+        setFlash("Your files are back from this laptop.");
+        if (target) { router.replace(target, { scroll: false }); setAutoBuild(true); }
+      } else if (target) {
+        setFlash("Your files only live in this tab. Drop them in again, your blends are saved.");
+        router.replace(target, { scroll: false });
+      }
+    });
+    return () => { alive = false; };
+    // nur beim Öffnen der Seite
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Dateien, die nicht abgelegt werden konnten: vor dem Neuladen fragen
+  useLeaveGuard(() => !session.keeper.ok || session.keeper.off ? Object.values(session.state.slots).some((x) => x.file && x.file.size > 0 && !x.remote) : false);
   // Schleife endet beim Verlassen des Blends
   useEffect(() => { if (step !== 3) studio.stopLoop(); }, [step, studio]);
   useEffect(() => () => studio.dispose(), [studio]);
@@ -76,6 +100,13 @@ export function MixFlow({ chain, mix, email, site, pressActions }: { chain: Chai
     if (studio.state.phase === "error") { setBuilding(false); setFlash(studio.state.error === "memory" ? "Your laptop is out of breath. Close a few tabs and reload." : studio.state.error ?? ""); return; }
     log("mix_built", { tracks: studio.state.positions.length, stored: mix.recipe_version > 0 });
   };
+  // Zurückgeholte Dateien fertig gelesen: bauen, der Effekt oben führt an die alte Stelle
+  const reading = Object.values(ss.slots).some((x) => x.status === "reading");
+  useEffect(() => {
+    if (!autoBuild || reading || building) return;
+    queueMicrotask(() => { setAutoBuild(false); void onBuild(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoBuild, reading, building]);
 
   const tracks: PassTrack[] = s.positions.map((p) => {
     const e = chain.entries.find((x) => x.position === p)!;

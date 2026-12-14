@@ -35,6 +35,9 @@ export function Records({ chain, mix, email, site, onBuild, building = false, he
   const mine = entries.filter((e) => e.role === me.role);
   const theirs = entries.filter((e) => e.role !== me.role);
   const { session, state } = useSession(mix.id, entries.map((e) => e.position));
+  // „Saved on this laptop“: eigene Dateien liegen in der Ablage des Browsers (PR 9)
+  const [forgotten, setForgotten] = useState(false);
+  const kept = !forgotten && session.keeper.ok && !session.keeper.off && Object.values(state.slots).some((x) => x.file && x.file.size > 0 && !x.remote && x.status === "ready");
   const tracks = entries.map((e) => ({ position: e.position, title: e.title, artist: e.artist }));
   const all = entries.map((e) => e.position);
 
@@ -370,7 +373,13 @@ export function Records({ chain, mix, email, site, onBuild, building = false, he
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
               </div>
               <span className="text-[30px] font-extrabold leading-[0.95] tracking-[-0.045em]">Your files never leave this computer.</span>
-              <span className="text-[14px] leading-[1.45] text-[#C4C4C8]">Selectorz reads them right here in your browser. Nothing gets uploaded. We only keep your blend settings, so you can come back later.</span>
+              <span className="text-[14px] leading-[1.45] text-[#C4C4C8]">Selectorz reads them right here in your browser. Nothing gets uploaded. Your browser keeps a copy on this laptop, so a reload doesn’t cost you your place.</span>
+              {kept && (
+                <span className="flex items-center justify-between gap-3 border-t border-[#2A2A2E] pt-3 text-[13px] text-[#C4C4C8]" data-testid="kept">
+                  <span className="font-mono text-[10px] tracking-[0.1em] text-[#A6A6AC]">SAVED ON THIS LAPTOP</span>
+                  <button type="button" onClick={() => { void session.keeper.forget(true); setForgotten(true); }} className="font-semibold text-bg underline underline-offset-[3px]">Forget them</button>
+                </span>
+              )}
             </div>
           </div>
 

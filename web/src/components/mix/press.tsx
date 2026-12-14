@@ -6,6 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { track as log } from "@/components/analytics";
 import { checkMixLink, markPressed, sendMix } from "@/app/(build)/mix/actions";
 import { inkOn } from "@/lib/color";
+import { fileKey, getKeeper, hash, stableJson } from "@/lib/mix/keep";
+import { useLeaveGuard } from "@/lib/mix/leave-guard";
+import { getSession } from "@/lib/mix/session";
 import { numberWord } from "@/lib/mix/firstpass";
 import { cuesFor, fileName, fileSizes, linkService, pressedLine, pressProgress, PLACEHOLDER, SERVICE_NAME, tracklist, UPLOAD_URL, type LinkService, type PressStage } from "@/lib/mix/press";
 import type { Studio, StudioState } from "@/lib/mix/studio";
@@ -78,7 +81,15 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
         run,
         p: (async (): Promise<Result> => {
           try {
-            const blob = await studio.press("mp3", (st, f) => { listen.current?.(st, f); togetherRef.current?.onStage(st, f); });
+            // Schon gepresst und das Rezept ist gleich: MP3 von diesem Laptop (PR 9, AM-11b)
+            const files = getSession(mix.id, studio.state.positions).state.slots;
+            const key = hash(stableJson({ r: studio.state.recipe, f: studio.state.positions.map((p) => (files[p]?.file ? fileKey(files[p].file!) : "")) }));
+            const keeper = getKeeper(mix.id);
+            let blob = await keeper.loadMp3(key);
+            if (!blob) {
+              blob = await studio.press("mp3", (st, f) => { listen.current?.(st, f); togetherRef.current?.onStage(st, f); });
+              void keeper.saveMp3(key, blob);
+            } else togetherRef.current?.onStage("file", 1);
             const t = studio.state.timeline!;
             const takeOver = t.tracks.map((_, i) => (i === 0 ? 0 : t.transitions[i - 1].bassSwap));
             let state = mix.state;
@@ -108,6 +119,9 @@ export function Press({ studio, s, mix, tracks, title, pair, colors, other, othe
     });
     return () => { alive = false; };
   }, [run, studio, mix.id, mix.state, actions]);
+
+  // Während Pressen oder WAV-Export: vor dem Neuladen fragen (AM-11f)
+  useLeaveGuard(() => (!done && !failed) || wav !== null);
 
   const takeOver = useMemo(() => (tl ? tl.tracks.map((_, i) => (i === 0 ? 0 : tl.transitions[i - 1].bassSwap)) : []), [tl]);
   const list = useMemo(() => tracklist(tracks.map((t, i) => ({ title: t.title, artist: t.artist, at: takeOver[i] ?? 0 }))), [tracks, takeOver]);
