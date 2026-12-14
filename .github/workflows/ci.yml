@@ -89,6 +89,8 @@ jobs:
           echo "MAIL_TRANSPORT=mailpit" >> "$GITHUB_ENV"
           # Automix ist hinter einem Schalter, bis alle Schritte gebaut sind; im Test an
           echo "NEXT_PUBLIC_AUTOMIX=1" >> "$GITHUB_ENV"
+          # Profil v10 pro Test über ein Cookie (die alten Profil-Tests laufen unverändert)
+          echo "PROFILE_V10_TEST=1" >> "$GITHUB_ENV"
       - run: npm ci
         working-directory: web
       - name: Datenbank-Tests (Rechte, Zustände, Gleichzeitigkeit)
