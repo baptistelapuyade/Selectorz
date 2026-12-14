@@ -204,12 +204,10 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("blend-1")).toContainText("8 BARS");
   await expect(page.getByTestId("blend-1")).toContainText("EDITED BY YOU");
 
-  // AM-11: Neuladen, Dateien erneut ablegen, gleiches Rezept
+  // AM-11 / AM-11a (PR 9): Neuladen auf dem First pass führt ohne erneutes Ablegen dorthin zurück, gleiches Rezept
+  await expect(page).toHaveURL(/\?step=pass$/);
   await page.reload();
-  await expect(page.getByTestId("mix-records")).toHaveAttribute("data-live", "1");
-  await page.getByTestId("files").setInputFiles(six);
-  for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 120_000 });
-  await page.getByRole("button", { name: "Build the mix" }).click();
+  await expect(page).toHaveURL(/\?step=pass$/, { timeout: 300_000 });
   await expect(page.getByTestId("first-pass")).toHaveAttribute("data-phase", "ready", { timeout: 300_000 });
   await expect(page.getByTestId("blend-1")).toContainText("8 BARS");
   await expect(page.getByTestId("blend-1")).toContainText("EDITED BY YOU");
@@ -217,6 +215,12 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   // Nudge ist im Rezept gespeichert
   await page.getByTestId("blend-1").click();
   await page.getByTestId("levels").getByRole("button", { name: /Level and tempo/ }).click();
+  await expect(page.getByTestId("levels").getByTestId("nudge-2")).toHaveText("−10 ms");
+  // AM-11a/c: Neuladen im Blend-Labor → wieder Blend 1, Tempo von Hand (122 an Track 1) bleibt
+  await page.reload();
+  await expect(page).toHaveURL(/step=shape&blend=1$/, { timeout: 300_000 });
+  await page.getByTestId("levels").getByRole("button", { name: /Level and tempo/ }).click();
+  await expect(page.getByTestId("levels").getByTestId("set-by-you-1")).toBeVisible();
   await expect(page.getByTestId("levels").getByTestId("nudge-2")).toHaveText("−10 ms");
 
   // 04 Press it (Boards SigPressDesk2, PressActions6): echter Fortschritt, MP3 sofort, Link, an Kofi senden
@@ -230,6 +234,18 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   expect(dl.suggestedFilename()).toBe("slow-sunday.mp3");
   const mp3 = await dl.path();
   expect((await import("node:fs")).statSync(mp3!).size).toBeGreaterThan(100_000);
+  // AM-11b: Neuladen auf „Press it“ zeigt die gepresste MP3 sofort, ohne zweites Pressen
+  await page.addInitScript(() => {
+    const w = window as unknown as { stages?: string[] };
+    w.stages = [];
+    new MutationObserver(() => { const st = document.querySelector('[data-testid="press"]')?.getAttribute("data-stage"); if (st && w.stages!.at(-1) !== st) w.stages!.push(st); })
+      .observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.reload();
+  await expect(page).toHaveURL(/\?step=press$/, { timeout: 300_000 });
+  await expect(page.getByTestId("press")).toHaveAttribute("data-stage", "done", { timeout: 300_000 });
+  expect(await page.evaluate(() => (window as unknown as { stages: string[] }).stages)).not.toContain("blends");
+  await expect(page.getByText("Fresh off the press.")).toBeVisible();
   await expect(page.getByTestId("row-send")).toContainText("After the link");
   await shot(page, "mix-04-pressed");
   await page.getByTestId("row-upload").getByRole("button", { name: /Start/ }).click();
@@ -296,7 +312,7 @@ test("A1: Laptop: Press it into a mix, Ask Kofi, Kofi tippt „I've sent them“
   await expect(page.getByTestId("round-row").filter({ hasText: "Slow Sunday" })).toContainText("Kofi asked for a change");
   await page.goto(`/mix/${chain}?fix=3`);
   await expect(page.getByText("Kofi asked: Blend 3, shorter.")).toBeVisible();
-  await page.getByTestId("files").setInputFiles(six);
+  // Dateien kommen von diesem Laptop zurück (PR 9), kein erneutes Ablegen
   for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 120_000 });
   await page.getByRole("button", { name: "Shape blend 3" }).click();
   await expect(page).toHaveURL(/step=shape&blend=3/, { timeout: 300_000 });
@@ -544,7 +560,7 @@ test("A4: Mix it together: einladen, Kofis Tracks kommen direkt an, Decks wechse
   for (const [n, p] of [["luma", page], ["kofi2", kofi2]] as const) p.on("console", (m) => { if (m.text().startsWith("[together]")) console.log(n, m.text()); });
   await page.evaluate(() => history.replaceState(null, "", location.pathname + "?debug=together"));
   await kofi2.goto(`/mix/${chain}?debug=together`);
-  await kofi2.getByTestId("files").setInputFiles(kofis);
+  // PR 9 (AM-11h): Kofis eigene Dateien kommen von seinem Laptop zurück, kein erneutes Ablegen
   await expect(page.getByTestId("together-decks")).toBeVisible({ timeout: 300_000 });
   await expect(page.getByTestId("blend-chip-2")).toContainText("CUT");
   await expect(kofi2.getByTestId("together-decks")).toBeVisible({ timeout: 60_000 });
@@ -598,4 +614,49 @@ test("A5: Together am Handy: Kofi sieht „Join on your laptop“ und mailt sich
   await expect(kofi.getByRole("button", { name: /Sent\. Check your inbox/ })).toBeVisible();
   const m = await waitForMail(kofiMail, /^Your mix link for Slow Sunday$/);
   expect(m.html).toContain(`/mix/${chain}`);
+});
+
+test("A6: Dateien bleiben auf diesem Laptop: „Forget them“, danach fragt der Browser vor dem Neuladen und Build führt an die alte Stelle (PR 9)", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "Mixen nur am Laptop");
+  test.setTimeout(600_000);
+  const { chain } = await setup(page, browser, info);
+  const big: string[] = [];
+  page.on("request", (r) => { const n = r.postDataBuffer()?.length ?? 0; if (n > 100_000) big.push(`${r.method()} ${r.url()} ${n}`); });
+  const six = [
+    file("Halden - Ostkreuz Dub.wav", 122, 1), file("GLASS_FLOOR_MASTER.wav", 124, 2), file("Low Ceiling (Original Mix).wav", 120, 3),
+    file("HARBOUR LIGHTS.wav", 124, 4), file("warm concrete ext.wav", 123, 5), file("basement_v2_final.wav", 125, 6),
+  ];
+  const ready = async () => { for (let p = 1; p <= 6; p++) await expect(page.getByTestId(`slot-${p}`)).toHaveAttribute("data-status", "ready", { timeout: 300_000 }); };
+
+  // Mix entsteht über „Press it into a mix“ auf der Kettenseite
+  await page.goto(`/chain/${chain}`);
+  await page.getByRole("button", { name: /press it into a mix/i }).click();
+  await expect(page).toHaveURL(new RegExp(`/mix/${chain}$`));
+  await page.getByTestId("files").setInputFiles(six);
+  await ready();
+  // Board MixLoad7: „Saved on this laptop · Forget them“
+  await expect(page.getByTestId("kept")).toContainText("SAVED ON THIS LAPTOP");
+  await shot(page, "mix-01-kept");
+  await page.getByTestId("kept").getByRole("button", { name: "Forget them" }).click();
+  await expect(page.getByTestId("kept")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Build the mix" }).click();
+  await expect(page.getByTestId("first-pass")).toHaveAttribute("data-phase", "ready", { timeout: 300_000 });
+  await page.getByTestId("blend-3").click();
+  await expect(page).toHaveURL(/step=shape&blend=3$/);
+
+  // AM-11d/f: nichts mehr abgelegt → der Browser fragt vor dem Neuladen, danach Hinweis wie bisher
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => { dialogs.push(d.type()); void d.accept(); });
+  await page.reload();
+  expect(dialogs).toContain("beforeunload");
+  await expect(page.getByText("Your files only live in this tab. Drop them in again, your blends are saved.")).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\?fix=3$/);
+  // Nach erneutem Ablegen führt Build zurück zu Blend 3, nicht zum First pass
+  await page.getByTestId("files").setInputFiles(six);
+  await ready();
+  await page.getByRole("button", { name: "Build the mix" }).click();
+  await expect(page).toHaveURL(/step=shape&blend=3$/, { timeout: 300_000 });
+  // AM-03: kein Audio verlässt den Browser
+  expect(big).toEqual([]);
 });

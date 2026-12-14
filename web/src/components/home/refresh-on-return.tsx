@@ -12,6 +12,8 @@ export function RefreshOnReturn() {
   useEffect(() => {
     if (shown.current) router.refresh(); // Seite war versteckt und ist wieder da
     shown.current = true;
+    // Mix-Dateien, die 14 Tage nicht benutzt wurden, aus dem Browser räumen (PR 9, AM-11e)
+    void import("@/lib/mix/keep").then((m) => m.sweep());
     const onFocus = () => router.refresh();
     const onVisible = () => document.visibilityState === "visible" && router.refresh();
     window.addEventListener("focus", onFocus);

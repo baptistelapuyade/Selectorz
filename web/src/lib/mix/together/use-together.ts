@@ -106,6 +106,11 @@ export function useTogether(chain: Chain, initial: MixView) {
   const studioState = useSyncExternalStore(studio?.subscribe ?? NOOP, () => studio?.state ?? null, () => null);
   const session = getSession(initial.id, positions);
   const sessionState = useSyncExternalStore(session.subscribe, () => session.state, () => session.state);
+  // Eigene Dateien von diesem Laptop zurückholen; die der anderen Person kommen über die Verbindung (PR 9, AM-11h)
+  useEffect(() => {
+    if (initial.state === "approved") void session.keeper.forget();
+    else void session.restore();
+  }, [session, initial.state]);
 
   useEffect(() => {
     if (who !== "host" || !studio) return;

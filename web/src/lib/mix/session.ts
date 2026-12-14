@@ -1,9 +1,11 @@
 "use client";
-// Die Dateien der Mix-Session leben nur im Browser (Seitenwechsel innerhalb der App behalten sie, Neuladen nicht).
-// Selectorz lädt nie Audio hoch: Dekodieren, Spitzenwerte und Analyse laufen hier und in Workern.
+// Die Dateien der Mix-Session leben nur im Browser. Eine Kopie liegt im Speicher des Browsers (keep.ts),
+// damit ein Neuladen sie nicht kostet (PR 9). Selectorz lädt nie Audio hoch: Dekodieren, Spitzenwerte und
+// Analyse laufen hier und in Workern.
 import { useSyncExternalStore } from "react";
 import type { Analyzer } from "../../../engine-types";
 import { loadEngine, type TrackAnalysis } from "./engine";
+import { getKeeper, type Keeper } from "./keep";
 import { matchFiles, type MatchTrack } from "./match";
 import { wavePeaks } from "./wave";
 
@@ -19,6 +21,8 @@ export type Slot = {
   /** Von der Analyse erkannte BPM, solange der DJ das Tempo von Hand gesetzt hat */
   detectedBpm?: number;
   error?: "unreadable" | "memory" | "browser";
+  /** Together: Datei kam aus dem anderen Browser, wird hier nicht abgelegt */
+  remote?: boolean;
 };
 export type Guess = { file: File; position: number | null };
 export type SessionState = { slots: Record<number, Slot>; guesses: Guess[] };
@@ -30,15 +34,56 @@ class MixSession {
   private listeners = new Set<() => void>();
   private queue: Promise<void> = Promise.resolve();
   private analyzer: Analyzer | null = null;
+  readonly keeper: Keeper;
+  private restoring: Promise<number> | null = null;
+  /** Von Hand gesetzte Tempi, die nach dem Zurückholen wieder angewendet werden */
+  private pendingBpm = new Map<number, { file: File; bpm: number }>();
+  private syncTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastSync = "";
 
-  constructor(positions: number[]) {
+  constructor(readonly mixId: string, positions: number[]) {
     this.state = { slots: Object.fromEntries(positions.map((p) => [p, { position: p, status: "empty", progress: 0 } as Slot])), guesses: [] };
+    this.keeper = getKeeper(mixId);
   }
 
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   private set(next: Partial<SessionState>) {
     this.state = { ...this.state, ...next };
     this.listeners.forEach((l) => l());
+    this.scheduleSync();
+  }
+
+  /** Eigene Dateien (nicht aus dem anderen Browser) in der Ablage spiegeln, kurz entprellt */
+  private scheduleSync() {
+    const wanted = Object.values(this.state.slots)
+      .filter((x) => x.file && x.file.size > 0 && !x.remote && x.status !== "error")
+      .map((x) => ({ position: x.position, file: x.file!, ...(x.detectedBpm !== undefined && x.analysis ? { bpm: x.analysis.bpm } : this.pendingBpm.get(x.position)?.file === x.file ? { bpm: this.pendingBpm.get(x.position)!.bpm } : {}) }));
+    const sig = wanted.map((w) => `${w.position}:${w.file.name}:${w.file.size}:${w.file.lastModified}:${w.bpm ?? ""}`).join("|");
+    if (sig === this.lastSync || this.restoring && !this.restored) return;
+    this.lastSync = sig;
+    if (this.syncTimer) clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => { void this.keeper.sync(wanted); }, 300);
+  }
+  private restored = false;
+
+  /**
+   * Nach dem Neuladen: Dateien aus der Ablage zurück in ihre Slots (einmal pro Tab). Gibt die Zahl der
+   * zurückgeholten Dateien zurück; 0, wenn nichts da ist, der Browser nicht speichern kann oder schon Dateien liegen.
+   */
+  restore(): Promise<number> {
+    this.restoring ??= (async () => {
+      try {
+        if (Object.values(this.state.slots).some((x) => x.file)) return 0;
+        const got = (await this.keeper.load()).filter((w) => this.state.slots[w.position]);
+        for (const w of got) {
+          if (this.state.slots[w.position].file) continue;
+          this.put(w.position, w.file);
+          if (w.bpm !== undefined) this.pendingBpm.set(w.position, { file: w.file, bpm: w.bpm });
+        }
+        return got.length;
+      } catch { return 0; } finally { this.restored = true; this.lastSync = ""; }
+    })();
+    return this.restoring;
   }
   private patch(position: number, p: Partial<Slot>) {
     this.set({ slots: { ...this.state.slots, [position]: { ...this.state.slots[position], ...p } } });
@@ -99,6 +144,13 @@ class MixSession {
     this.patch(position, { analysis: withBpm(slot.analysis, back ? detected : bpm), detectedBpm: back ? undefined : detected });
   }
 
+  private reapplyBpm(position: number) {
+    const p = this.pendingBpm.get(position);
+    if (!p) return;
+    this.pendingBpm.delete(position);
+    if (this.state.slots[position]?.file === p.file) void this.setBpm(position, p.bpm);
+  }
+
   /** „Back to detected“ */
   resetBpm(position: number) {
     const slot = this.state.slots[position];
@@ -107,7 +159,7 @@ class MixSession {
   }
 
   put(position: number, file: File) {
-    this.patch(position, { file, status: "reading", progress: 0, peaks: undefined, analysis: undefined, detectedBpm: undefined, error: undefined });
+    this.patch(position, { file, remote: undefined, status: "reading", progress: 0, peaks: undefined, analysis: undefined, detectedBpm: undefined, error: undefined });
     this.queue = this.queue.then(() => this.read(position, file)).catch(() => {});
   }
 
@@ -125,7 +177,7 @@ class MixSession {
       const key = `${E.analysisKey(file, "small")}|auto`;
       const cached = await E.getCachedAnalysis(key);
       if (cached) {
-        if (still()) this.patch(position, { analysis: cached, status: "ready", progress: 1 });
+        if (still()) { this.patch(position, { analysis: cached, status: "ready", progress: 1 }); this.reapplyBpm(position); }
         return;
       }
       this.analyzer ??= new E.Analyzer();
@@ -134,7 +186,7 @@ class MixSession {
         (_stage, done, total) => { if (still() && total) this.patch(position, { progress: 0.1 + 0.9 * (done / total) }); },
       );
       void E.putCachedAnalysis(key, a);
-      if (still()) this.patch(position, { analysis: a, status: "ready", progress: 1 });
+      if (still()) { this.patch(position, { analysis: a, status: "ready", progress: 1 }); this.reapplyBpm(position); }
     } catch (e) {
       if (!still()) return;
       const err = e as Error & { kind?: string; name?: string };
@@ -146,14 +198,14 @@ class MixSession {
 
   /** Together: Datei kommt fertig gelesen aus dem anderen Browser (Analyse und Spitzen kommen mit) */
   putReady(position: number, file: File, analysis: TrackAnalysis, peaks: number[]) {
-    this.patch(position, { file, analysis: { ...analysis, id: String(position) }, peaks, status: "ready", progress: 1, detectedBpm: undefined, error: undefined });
+    this.patch(position, { file, remote: true, analysis: { ...analysis, id: String(position) }, peaks, status: "ready", progress: 1, detectedBpm: undefined, error: undefined });
   }
 
   /** Together: Fortschritt einer Datei, die gerade aus dem anderen Browser kommt */
   arriving(position: number, progress: number, name?: string) {
     const cur = this.state.slots[position];
     if (cur?.status === "ready") return;
-    this.patch(position, { status: "reading", progress, file: name ? new File([], name) : cur?.file });
+    this.patch(position, { status: "reading", progress, remote: true, file: name ? new File([], name) : cur?.file });
   }
 
   clear(position: number) {
@@ -177,7 +229,7 @@ export function withBpm(a: TrackAnalysis, bpm: number): TrackAnalysis {
 
 export function getSession(mixId: string, positions: number[]) {
   let s = sessions.get(mixId);
-  if (!s) { s = new MixSession(positions); sessions.set(mixId, s); }
+  if (!s) { s = new MixSession(mixId, positions); sessions.set(mixId, s); }
   return s;
 }
 
