@@ -6,7 +6,7 @@ import {
   crateSlots,
   filterCount,
   filterCrate,
-  FILTERS,
+  usedFilters,
   formatTime,
   markOf,
   MOMENT_SHORT,
@@ -129,7 +129,7 @@ export function DeskHead({ p, pl, motion, share, embedHere }: { p: PublicV10; pl
           {p.display_name}
         </h1>
         <div role="group" aria-label="Filter the crate" className="mt-7 flex flex-wrap justify-center gap-2">
-          {FILTERS.map((f) => {
+          {usedFilters(p.crate).map((f) => {
             const on = f.id === filter;
             return (
               <button
