@@ -227,3 +227,14 @@ body {
 @keyframes ping-soft { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 .ping { animation: ping-soft 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ping { animation: none; opacity: 1; } }
+
+/* Profil v10: Kiste im Kopf (Boards Kopf_v5e8_LookingFor, Kopf_Mobil_v2_SoundCloud) */
+button.sz-pick { transition: transform .25s ease, box-shadow .25s ease; }
+button.sz-pick:hover { transform: translateY(-12px); box-shadow: 0 30px 60px rgba(17,17,17,0.28) !important; }
+@keyframes szSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes kUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.sz-track { transition: transform .45s cubic-bezier(0.2,0.8,0.2,1); }
+@media (prefers-reduced-motion: reduce) {
+  button.sz-pick, .sz-track { transition: none; }
+  .sz-motion { animation: none !important; transition: none !important; }
+}

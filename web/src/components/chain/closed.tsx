@@ -82,7 +82,7 @@ export function Revoked({ invite, token }: { invite: Invite; token: string }) {
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="flex-none text-ink-3">
             <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /><path d="M4 4l16 16" />
           </svg>
-          <span className="min-w-0 truncate font-mono text-[16px] text-ink-3 line-through md:text-[22px]">selectorz.com/i/{token.slice(0, 5)}</span>
+          <span className="min-w-0 truncate font-mono text-[16px] text-ink-3 line-through md:text-[22px]">selectorz.art/i/{token.slice(0, 5)}</span>
         </span>
       </div>
     </Shell>

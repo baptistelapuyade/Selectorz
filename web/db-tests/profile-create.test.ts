@@ -69,7 +69,7 @@ describe("create_and_publish_profile: Profil in einem Schritt anlegen und veröf
   it("Akzentfarbe aus der Palette des Looks wird übernommen; fremde Farben werden abgewiesen (PROFILE-11)", async () => {
     const u = await newUser();
     await expectError(create(u, { handle: handle(), accent: "#123456" }), /invalid_accent/);
-    await expectError(create(u, { handle: handle(), look: "day", accent: "#F0532A" }), /invalid_accent/); // Night-Farbe im Day-Look
+    await expectError(create(u, { handle: handle(), look: "day", accent: "#FF5C5C" }), /invalid_accent/); // Night-Farbe im Day-Look (#F0532A ist seit Profil v10 auch Day)
     const { rows } = await create(u, { handle: handle(), look: "night", accent: "#3fd0e0" });
     expect(rows[0].published).toMatchObject({ look: "night", accent: "#3FD0E0" });
   });
