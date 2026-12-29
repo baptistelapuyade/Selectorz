@@ -84,3 +84,12 @@ export const AREAS: { k: string; title: string; soonSub: string }[] = [
   { k: "links", title: "Elsewhere", soonSub: "Instagram, SoundCloud, RA, up to six" },
   { k: "booking", title: "Booking", soonSub: "How promoters reach you" },
 ];
+
+// Schlüssel für die Editor-Seiten: Mit Cache Components bleiben besuchte Seiten erhalten (React Activity),
+// ihr useState auch. Ändert sich der Stand in der Datenbank, baut der neue Schlüssel den Editor neu auf.
+export function stateKey(s: V10State) {
+  const t = JSON.stringify([s.handle, s.status, s.live, s.draft, s.changed]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(36);
+}
