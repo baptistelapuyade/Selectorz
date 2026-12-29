@@ -3,7 +3,7 @@ import { providerOf, type Provider } from "@/lib/profile";
 export type CleanLink = { url: string; provider: Provider };
 
 // Parameter, die nur Tracking sind und nichts am Track ändern.
-const TRACKING = /^(utm_|si$|fbclid$|gclid$|igshid$|ref$|feature$|in$|p$|s$)/;
+const TRACKING = /^(utm_|si$|fbclid$|gclid$|igshid$|ref$|feature$|in$|p$|s$|from$|search_)/;
 
 // Interne oder private Adressen nie annehmen (TRUST-02).
 function privateHost(h: string) {

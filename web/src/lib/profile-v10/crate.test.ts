@@ -19,7 +19,7 @@ import {
   type CrateRecord,
   type Moment,
 } from "./crate";
-import { parseBandcamp } from "./read-link";
+import { bandcampSlugTitle, parseBandcamp } from "./read-link";
 import { changeText, crateSub, missing, statusLine, type V10State } from "./editor";
 
 const rec = (id: string, moment: Moment): CrateRecord => ({ ...newRecord(id, "youtube", `https://youtu.be/${id}xxxxxx`, { title: `T ${id}`, artist: "A" }), moment });
@@ -76,6 +76,13 @@ describe("Quellen", () => {
     const html = `<meta property="og:title" content="Hand Clap Gospel, by Rhonda Jay"><meta name="bc-page-properties" content="{&quot;item_type&quot;:&quot;t&quot;,&quot;item_id&quot;:2741}">`;
     expect(parseBandcamp(html)).toEqual({ title: "Hand Clap Gospel", artist: "Rhonda Jay", embed: "https://bandcamp.com/EmbeddedPlayer/track=2741/" });
     expect(parseBandcamp("<html></html>")).toBeNull();
+    // einfache Anführungszeichen mit JSON darin, Attribute in anderer Reihenfolge
+    const html2 = `<meta content="Feeling Free, by St. David &amp; wildbox" property="og:title"><meta name='bc-page-properties' content='{"item_type":"a","item_id":99}'>`;
+    expect(parseBandcamp(html2)).toEqual({ title: "Feeling Free", artist: "St. David & wildbox", embed: "https://bandcamp.com/EmbeddedPlayer/album=99/" });
+  });
+  it("Bandcamp: Titel aus dem Pfad, wenn die Seite nicht lesbar ist", () => {
+    expect(bandcampSlugTitle("https://stdavid.bandcamp.com/track/feeling-free")).toBe("Feeling Free");
+    expect(bandcampSlugTitle("https://stdavid.bandcamp.com/")).toBe("");
   });
 });
 
