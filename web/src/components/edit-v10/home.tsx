@@ -128,7 +128,7 @@ export function EditorHome({ initial }: { initial: V10State }) {
                 <span className="text-[18px] font-extrabold tracking-[-0.03em] md:text-[20px]">{b.display_name || "Your DJ name"}</span>
                 <span className="hidden text-[13px] text-ink-3 md:inline">selectorz.art/{s.handle}</span>
                 <span className="flex items-center gap-2 truncate text-[12px] text-ink-3 md:text-ink-2">
-                  <span aria-hidden="true" className="hidden h-2.5 w-2.5 flex-none rounded-[2px] md:inline-block" style={{ background: b.accent }} />
+                  <span aria-hidden="true" data-testid="basics-colour" data-accent={b.accent.toUpperCase()} className="hidden h-2.5 w-2.5 flex-none rounded-[2px] md:inline-block" style={{ background: b.accent }} />
                   <span className="hidden md:inline">Your colour{sub ? ` · ${sub}` : ""}</span>
                   <span className="truncate md:hidden">{sub}</span>
                 </span>

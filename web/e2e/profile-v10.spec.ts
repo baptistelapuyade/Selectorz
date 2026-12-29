@@ -140,6 +140,15 @@ test("V10-3: Grunddaten: Name und Farbe im Entwurf, vergebene Adresse wird abgel
 
   await page.goto("/edit");
   await expect(page.getByText("Luma Reyes").first()).toBeVisible();
+
+  // Handtest 29.12.: Farbe wählen und sofort „Done“ – die Farbe muss bleiben
+  await page.goto("/edit/basics");
+  await page.getByRole("radio", { name: "Pink" }).click();
+  await page.getByRole("link", { name: "Done" }).locator("visible=true").click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await expect(page.getByTestId("basics-colour")).toHaveAttribute("data-accent", "#F2A3C7");
+  await page.goto("/edit/basics");
+  await expect(page.getByRole("radio", { name: "Pink" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("V10-4: Mobil: Kiste wischen, Einwilligung „Allow and play“; ohne Schalter bleibt die alte Seite", async ({ page, context, browser }) => {

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useAutosave, useLeave } from "./autosave";
 import { uploadPhoto } from "@/app/(build)/edit/actions";
 import { changeHandleV10, saveBasicsV10 } from "@/app/(build)/edit/v10-actions";
 import { GenreSheet } from "@/components/build/genre-sheet";
@@ -18,28 +19,18 @@ export function BasicsEditor({ initial }: { initial: V10State }) {
   const [b, setB] = useState<V10Basics>(initial.draft.basics);
   const [handle, setHandle] = useState(initial.handle);
   const [handleErr, setHandleErr] = useState<string | null>(null);
-  const [saved, setSaved] = useState<"saved" | "saving" | "error">("saved");
   const [photo, setPhoto] = useState<null | "dots" | "bw">(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [genres, setGenres] = useState(false);
-  const first = useRef(true);
   const set = (p: Partial<V10Basics>) => setB((x) => ({ ...x, ...p }));
 
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    setSaved("saving");
-    const t = setTimeout(async () => {
-      const r = await saveBasicsV10(b);
-      if (!r.ok) return setSaved("error");
-      setS(r.state);
-      setSaved("saved");
-    }, 500);
-    return () => clearTimeout(t);
-  }, [b]);
+  const { state: saved, flush } = useAutosave(b, async (v) => {
+    const r = await saveBasicsV10(v);
+    if (r.ok) setS(r.state);
+    return r.ok;
+  });
+  const leave = useLeave(flush);
 
   // Adresse: geprüft beim Verlassen des Felds, gilt sofort
   const commitHandle = async () => {
@@ -75,7 +66,7 @@ export function BasicsEditor({ initial }: { initial: V10State }) {
   return (
     <div className="flex min-h-[calc(100dvh-32px)] flex-col bg-bg text-ink md:h-[calc(100dvh-32px)] md:min-h-0">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col md:min-h-0">
-        <EditHeader back="← Your page" backHref="/edit" right={<Lbl className="text-ink-3">{savedText}</Lbl>} />
+        <EditHeader back="← Your page" backHref="/edit" onBack={leave.go("/edit")} right={<Lbl className="text-ink-3">{savedText}</Lbl>} />
         <main className="flex-1 px-4 pt-5 md:grid md:min-h-0 md:grid-cols-[560px_minmax(0,1fr)] md:gap-10 md:px-10 md:pt-6">
           <section aria-labelledby="pt" className="flex flex-col gap-4 pb-6 md:min-h-0 md:overflow-y-auto [scrollbar-width:thin]">
             <div className="flex items-start gap-4">
@@ -84,7 +75,7 @@ export function BasicsEditor({ initial }: { initial: V10State }) {
                 <h1 id="pt" className="m-0 mt-1.5 text-[32px] font-extrabold leading-none tracking-[-0.045em] md:text-[40px]">About you</h1>
                 <p className="m-0 mt-2.5 text-[15px] text-ink-2" style={{ lineHeight: 1.45 }}>Photo, name, address and colour. They shape the top of your page.</p>
               </div>
-              <Link href="/edit" className="hidden h-10 flex-none items-center rounded-full bg-ink px-4 text-[14px] font-semibold text-bg no-underline md:flex">Done</Link>
+              <Link href="/edit" onClick={leave.go("/edit")} className="hidden h-10 flex-none items-center rounded-full bg-ink px-4 text-[14px] font-semibold text-bg no-underline md:flex">Done</Link>
             </div>
 
             <Card>
@@ -199,8 +190,8 @@ export function BasicsEditor({ initial }: { initial: V10State }) {
           <PreviewPane s={{ ...s, handle, draft: { ...s.draft, basics: b } }} kicker="PREVIEW · TOP OF YOUR PAGE" right="CHANGES SHOW HERE" />
         </main>
         <div className="sticky bottom-0 mt-auto flex gap-2.5 border-t border-line bg-bg px-4 pb-[18px] pt-3 md:hidden">
-          <Link href="/edit/preview" className="flex h-[50px] flex-1 items-center justify-center rounded-full border border-ink text-[15px] font-semibold no-underline">Preview</Link>
-          <Link href="/edit" className="flex h-[50px] flex-1 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-bg no-underline">Done</Link>
+          <Link href="/edit/preview" onClick={leave.go("/edit/preview")} className="flex h-[50px] flex-1 items-center justify-center rounded-full border border-ink text-[15px] font-semibold no-underline">Preview</Link>
+          <Link href="/edit" onClick={leave.go("/edit")} className="flex h-[50px] flex-1 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-bg no-underline">Done</Link>
         </div>
       </div>
       {photo && <PhotoDialog look="day" tint={b.accent} dots="#111111" start={photo} onUse={(p) => void applyPhoto(p)} onClose={() => setPhoto(null)} />}
