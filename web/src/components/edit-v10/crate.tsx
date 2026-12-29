@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useAutosave, useLeave } from "./autosave";
 import { readRecordLink, saveCrateV10 } from "@/app/(build)/edit/v10-actions";
 import { track } from "@/components/analytics";
 import { cleanTrackUrl } from "@/lib/build/links";
@@ -35,25 +36,15 @@ export function CrateEditor({ initial }: { initial: V10State }) {
   const [unread, setUnread] = useState<Set<string>>(new Set());
   const [addVal, setAddVal] = useState("");
   const [add, setAdd] = useState<AddState>({ kind: "idle" });
-  const [saved, setSaved] = useState<"saved" | "saving" | "error">("saved");
-  const first = useRef(true);
   const full = crate.length >= CRATE_MAX;
 
   // Automatisch speichern (nur vollständige Platten)
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    setSaved("saving");
-    const t = setTimeout(async () => {
-      const r = await saveCrateV10(crate.filter(recordComplete));
-      if (!r.ok) return setSaved("error");
-      setS(r.state);
-      setSaved("saved");
-    }, 500);
-    return () => clearTimeout(t);
-  }, [crate]);
+  const { state: saved, flush } = useAutosave(crate, async (c) => {
+    const r = await saveCrateV10(c.filter(recordComplete));
+    if (r.ok) setS(r.state);
+    return r.ok;
+  });
+  const leave = useLeave(flush);
 
   const set = (id: string, patch: Partial<CrateRecord>) => setCrate((c) => c.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const move = (i: number, d: number) =>
@@ -92,7 +83,7 @@ export function CrateEditor({ initial }: { initial: V10State }) {
   return (
     <div className="flex min-h-[calc(100dvh-32px)] flex-col bg-bg text-ink md:h-[calc(100dvh-32px)] md:min-h-0">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col md:min-h-0">
-        <EditHeader back="← Your page" backHref="/edit" right={
+        <EditHeader back="← Your page" backHref="/edit" onBack={leave.go("/edit")} right={
             <Lbl className="text-ink-3" style={{ color: saved === "error" ? "#8E2412" : undefined }} data-testid="crate-saved" data-state={saved} data-records={s.draft.crate.length}>
               <span className="md:hidden">{saved === "saved" ? "Draft saved" : savedText}</span>
               <span className="hidden md:inline">{savedText}</span>
@@ -108,7 +99,7 @@ export function CrateEditor({ initial }: { initial: V10State }) {
                   The records people dig through first. Up to 12. Give each one a moment of your night, and a line for the back of the sleeve.
                 </p>
               </div>
-              <Link href="/edit" className="hidden h-10 flex-none items-center rounded-full bg-ink px-4 text-[14px] font-semibold text-bg no-underline md:flex">Done</Link>
+              <Link href="/edit" onClick={leave.go("/edit")} className="hidden h-10 flex-none items-center rounded-full bg-ink px-4 text-[14px] font-semibold text-bg no-underline md:flex">Done</Link>
             </div>
 
             <div role="group" aria-label="Moments" className="flex flex-wrap gap-1.5">
@@ -179,8 +170,8 @@ export function CrateEditor({ initial }: { initial: V10State }) {
           <PreviewPane s={{ ...s, draft: { ...s.draft, crate: crate.filter(recordComplete) } }} kicker="PREVIEW · TOP OF YOUR PAGE" right="CHANGES SHOW HERE" />
         </main>
         <div className="sticky bottom-0 mt-auto flex gap-2.5 border-t border-line bg-bg px-4 pb-[18px] pt-3 md:hidden">
-          <Link href="/edit/preview" className="flex h-[50px] flex-1 items-center justify-center rounded-full border border-ink text-[15px] font-semibold no-underline">Preview</Link>
-          <Link href="/edit" className="flex h-[50px] flex-1 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-bg no-underline">Done</Link>
+          <Link href="/edit/preview" onClick={leave.go("/edit/preview")} className="flex h-[50px] flex-1 items-center justify-center rounded-full border border-ink text-[15px] font-semibold no-underline">Preview</Link>
+          <Link href="/edit" onClick={leave.go("/edit")} className="flex h-[50px] flex-1 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-bg no-underline">Done</Link>
         </div>
       </div>
     </div>
