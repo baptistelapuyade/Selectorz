@@ -12,6 +12,8 @@ import {
   parseCue,
   sleeveOf,
   sourceOf,
+  usedFilters,
+  usedMoments,
   splitLabelCat,
   joinLabelCat,
   waveOf,
@@ -30,6 +32,11 @@ describe("Kiste: Filter nach Moment (Kopf_v5e8)", () => {
     expect(filterCrate(crate, "all")).toHaveLength(4);
     expect(filterCrate(crate, "peak").map((r) => r.id)).toEqual(["b", "c"]);
     expect(filterCount(crate, "last")).toBe(0);
+  });
+  it("Filter nur für benutzte Momente, in der Reihenfolge der Nacht", () => {
+    expect(usedFilters(crate).map((f) => f.id)).toEqual(["all", "doors", "peak", "new"]);
+    expect(usedMoments([rec("x", "late"), rec("y", "warmup"), rec("z", "breather")]).map((m) => m.label)).toEqual(["Warm-up", "Breather", "Late"]);
+    expect(usedFilters([]).map((f) => f.id)).toEqual(["all"]);
   });
   it("DJ-Hülle steht in der Mitte der Reihe", () => {
     const { slots, djIndex } = crateSlots(crate);

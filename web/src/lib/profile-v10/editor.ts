@@ -1,5 +1,5 @@
 import type { CrateRecord } from "./crate";
-import { MOMENT_LABEL } from "./crate";
+import { usedMoments } from "./crate";
 
 // Editor M2 (Boards M2Editor, M2MobEditor): Zustand aus der Datenbank (my_profile_v10)
 export type V10Basics = {
@@ -69,7 +69,7 @@ export function crateSubShort(crate: CrateRecord[]) {
 // Untertitel der Kiste im Editor: „8 records · Doors, Peak, Lights on, New“
 export function crateSub(crate: CrateRecord[]) {
   if (!crate.length) return "Add your first record";
-  const moments = (["doors", "peak", "last", "new"] as const).filter((m) => crate.some((r) => r.moment === m)).map((m) => MOMENT_LABEL[m]);
+  const moments = usedMoments(crate).map((m) => m.label);
   return `${crate.length} ${crate.length === 1 ? "record" : "records"} · ${moments.join(", ")}`;
 }
 

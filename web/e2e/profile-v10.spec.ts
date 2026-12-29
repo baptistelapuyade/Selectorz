@@ -26,6 +26,8 @@ async function crateWithOneRecord(page: Page) {
   await addRecord(page, "https://www.youtube.com/watch?v=abcdefghijk");
   const rec = page.getByTestId("crate-record").first();
   await expect(rec.getByLabel("Title")).toHaveValue("Video abcdefghijk");
+  await expect(rec.getByRole("radiogroup", { name: "Moment of your night" }).getByRole("radio")).toHaveCount(8);
+  await rec.getByRole("radio", { name: /^Build/ }).click();
   await rec.getByRole("radio", { name: /^Peak/ }).click();
   await rec.getByLabel("Cue").fill("1:12");
   await rec.getByLabel("What happens there").fill("Bassline drops");
@@ -63,8 +65,11 @@ test("V10-1: Ohne Platte kein Veröffentlichen; Platte mit Moment und Startpunkt
   // Filter nach Moment
   const filters = pub.getByRole("group", { name: "Filter the crate" });
   await expect(filters.getByRole("button", { name: /Peak/ })).toContainText("1");
-  await filters.getByRole("button", { name: /Doors/ }).click();
-  await expect(pub.getByRole("button", { name: /Video abcdefghijk by Some Artist/ })).toHaveCount(0);
+  // Nur Momente, die in der Kiste vorkommen (PO 29.12.)
+  await expect(filters.getByRole("button")).toHaveCount(2);
+  await expect(filters.getByRole("button", { name: /Doors/ })).toHaveCount(0);
+  await filters.getByRole("button", { name: /Peak/ }).click();
+  await expect(pub.getByRole("button", { name: /Video abcdefghijk by Some Artist/ })).toHaveCount(1);
   await filters.getByRole("button", { name: /Whole crate/ }).click();
   await expect(pub.getByRole("button", { name: /Video abcdefghijk by Some Artist/ })).toHaveCount(1);
   // Melden bleibt erreichbar

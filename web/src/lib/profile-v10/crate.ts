@@ -2,7 +2,7 @@
 // Reine Logik ohne React, damit Seite, Editor und Tests dieselben Regeln nutzen.
 
 export type Source = "youtube" | "bandcamp" | "soundcloud";
-export type Moment = "doors" | "peak" | "last" | "new";
+export type Moment = "doors" | "warmup" | "build" | "peak" | "breather" | "late" | "last" | "new";
 export type Format = "vinyl" | "digital";
 
 export type CrateRecord = {
@@ -27,24 +27,33 @@ export const NOTE_MAX = 40;
 export const CUE_NOTE_MAX = 24;
 export const NAME_MAX = 32;
 
+// Acht Momente (PO 29.12., Variante A; Boards M2Crate_v5_Momente, Kopf_v5e9_Momente), in der Reihenfolge der Nacht
 export const MOMENTS: { id: Moment; label: string; short: string; hint: string }[] = [
   { id: "doors", label: "Doors", short: "DOORS", hint: "early, slow" },
+  { id: "warmup", label: "Warm-up", short: "WARM-UP", hint: "getting them moving" },
+  { id: "build", label: "Build", short: "BUILD", hint: "the climb" },
   { id: "peak", label: "Peak", short: "PEAK", hint: "the middle" },
+  { id: "breather", label: "Breather", short: "BREATHER", hint: "taking it down" },
+  { id: "late", label: "Late", short: "LATE", hint: "deep hours" },
   { id: "last", label: "Lights on", short: "LIGHTS ON", hint: "the last ones" },
   { id: "new", label: "New", short: "NEW", hint: "just found" },
 ];
-export const MOMENT_SHORT: Record<Moment, string> = { doors: "DOORS", peak: "PEAK", last: "LIGHTS ON", new: "NEW" };
-export const MOMENT_LABEL: Record<Moment, string> = { doors: "Doors", peak: "Peak", last: "Lights on", new: "New" };
+export const MOMENT_SHORT = Object.fromEntries(MOMENTS.map((m) => [m.id, m.short])) as Record<Moment, string>;
+export const MOMENT_LABEL = Object.fromEntries(MOMENTS.map((m) => [m.id, m.label])) as Record<Moment, string>;
 export const SOURCE_NAME: Record<Source, string> = { youtube: "YouTube", bandcamp: "Bandcamp", soundcloud: "SoundCloud" };
 
 export type Filter = "all" | Moment;
-export const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "Whole crate" },
-  { id: "doors", label: "Doors" },
-  { id: "peak", label: "Peak" },
-  { id: "last", label: "Lights on" },
-  { id: "new", label: "New" },
-];
+export const FILTERS: { id: Filter; label: string }[] = [{ id: "all", label: "Whole crate" }, ...MOMENTS.map((m) => ({ id: m.id, label: m.label }))];
+
+// Filter im Kopf: nur Momente, die in der Kiste vorkommen (PO 29.12.)
+export function usedFilters(crate: CrateRecord[]) {
+  return FILTERS.filter((f) => f.id === "all" || crate.some((r) => r.moment === f.id));
+}
+
+// Momente, die in der Kiste vorkommen, in der Reihenfolge der Nacht
+export function usedMoments(crate: CrateRecord[]) {
+  return MOMENTS.filter((m) => crate.some((r) => r.moment === m.id));
+}
 
 export function filterCrate(crate: CrateRecord[], f: Filter) {
   return f === "all" ? crate : crate.filter((r) => r.moment === f);

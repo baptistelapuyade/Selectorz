@@ -20,6 +20,7 @@ import {
   sleeveOf,
   SOURCE_NAME,
   splitLabelCat,
+  usedMoments,
   type CrateRecord,
 } from "@/lib/profile-v10/crate";
 import type { V10State } from "@/lib/profile-v10/editor";
@@ -103,7 +104,7 @@ export function CrateEditor({ initial }: { initial: V10State }) {
             </div>
 
             <div role="group" aria-label="Moments" className="flex flex-wrap gap-1.5">
-              {MOMENTS.map((m) => (
+              {usedMoments(crate).map((m) => (
                 <span key={m.id} className="flex h-7 items-center gap-[7px] rounded-full border border-line bg-surface px-2.5 text-[12px] font-semibold">
                   <Lbl className="text-[9px]">{m.label}</Lbl>
                   <span className="font-medium text-ink-3">{m.hint}</span>
@@ -277,7 +278,7 @@ function RecordRow({
           <div className="flex flex-col gap-2.5 border-t border-[#E3E0D8] py-[18px]">
             <div>
               <h3 className="m-0 text-[15px] font-bold tracking-[-0.01em]">When do you play it?</h3>
-              <p className="m-0 mt-0.5 text-[12px] text-ink-3" style={{ lineHeight: 1.45 }}>The same four moments for every DJ. People filter your crate by them. “New” is a record you just found.</p>
+              <p className="m-0 mt-0.5 text-[12px] text-ink-3" style={{ lineHeight: 1.45 }}>The same moments for every DJ, from doors to lights on. People filter your crate by them. “New” is a record you just found.</p>
             </div>
             <div role="radiogroup" aria-label="Moment of your night" className="grid grid-cols-2 gap-1 rounded-[12px] p-1 md:grid-cols-4" style={{ background: "rgba(17,17,17,0.08)" }}>
               {MOMENTS.map((m) => {

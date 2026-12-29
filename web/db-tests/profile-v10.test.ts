@@ -64,6 +64,12 @@ describe("Kiste und Grunddaten", () => {
     expect(seen).toHaveLength(0);
   });
 
+  it("K1b: Alle acht Momente gehen (PO 29.12.)", async () => {
+    const { u } = await withProfile();
+    const all = ["doors", "warmup", "build", "peak", "breather", "late", "last", "new"].map((m, i) => rec(i + 1, { moment: m }));
+    expect((await saveCrate(u, all)).draft.crate.map((r: { moment: string }) => r.moment)).toEqual(["doors", "warmup", "build", "peak", "breather", "late", "last", "new"]);
+  });
+
   it("K2: Höchstens 12 Platten; dieselbe Platte nur einmal", async () => {
     const { u } = await withProfile();
     await expectError(saveCrate(u, Array.from({ length: 13 }, (_, i) => rec(i + 1))), /crate_full/);
