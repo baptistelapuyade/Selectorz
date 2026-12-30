@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+import fs from 'fs';
+const [src, out, w] = process.argv.slice(2);
+let h = fs.readFileSync(src, 'utf8');
+const helmet = (h.match(/<helmet>([\s\S]*?)<\/helmet>/) || [,''])[1];
+h = h.replace(/<helmet>[\s\S]*?<\/helmet>/, '').replace(/<script src="\.\/support\.js"><\/script>/, '').replace(/<script type="text\/x-dc"[\s\S]*?<\/script>/, '').replace('</head>', helmet + '</head>').replace(/<\/?x-dc>/g, '');
+const tmp = '/tmp/zz-render.html'; fs.writeFileSync(tmp, h);
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' });
+const p = await b.newPage({ viewport: { width: +w || 1700, height: 900 } });
+await p.goto('file://' + tmp, { waitUntil: 'load', timeout: 15000 }).catch(()=>{});
+await p.waitForTimeout(500);
+await p.screenshot({ path: out, fullPage: true });
+await b.close();

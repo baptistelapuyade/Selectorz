@@ -146,13 +146,17 @@ test("V10-3: Grunddaten: Name und Farbe im Entwurf, vergebene Adresse wird abgel
   await page.goto("/edit");
   await expect(page.getByText("Luma Reyes").first()).toBeVisible();
 
-  // Handtest 29.12.: Farbe wählen und sofort „Done“ – die Farbe muss bleiben
-  await page.goto("/edit/basics");
+  // Handtest 29.12.: Farbe wählen und sofort „Done“ – die Farbe muss bleiben.
+  // Ganz ohne Neuladen: /edit → Grunddaten → Done → /edit (besuchte Seiten bleiben erhalten, Cache Components)
+  await expect(page.getByTestId("basics-colour")).toHaveAttribute("data-accent", "#F0532A");
+  await page.getByRole("link", { name: /^Edit( basics)?$/ }).locator("visible=true").click();
+  await expect(page).toHaveURL(/\/edit\/basics$/);
   await page.getByRole("radio", { name: "Pink" }).click();
   await page.getByRole("link", { name: "Done" }).locator("visible=true").click();
   await expect(page).toHaveURL(/\/edit$/);
   await expect(page.getByTestId("basics-colour")).toHaveAttribute("data-accent", "#F2A3C7");
-  await page.goto("/edit/basics");
+  // und wieder hinein: Pink ist gewählt
+  await page.getByRole("link", { name: /^Edit( basics)?$/ }).locator("visible=true").click();
   await expect(page.getByRole("radio", { name: "Pink" })).toHaveAttribute("aria-checked", "true");
 });
 
